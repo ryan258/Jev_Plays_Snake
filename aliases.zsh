@@ -27,6 +27,13 @@ sn() {
   _snake_bot --games "$n" --wallpaper "$@"
 }
 
+# Live streaming feed of every call & AI response: `snlive` or `snlive 3 --guard full`.
+snlive() {
+  local n=1
+  if [[ $# -gt 0 && "$1" =~ ^[0-9]+$ ]]; then n="$1"; shift; fi
+  _snake_bot --games "$n" --stream --wallpaper "$@"
+}
+
 # Perception-only sensor mode: `sns` (1 game) or `sns 5` (5 games) + wallpaper.
 sns() {
   local n=1
@@ -129,6 +136,7 @@ snh() {
   cat <<'EOF'
 Jev Plays Snake — quick commands:
   sn [N]        Run bot N games (default 1) + wallpaper
+  snlive [N]    Run bot with live streaming call/response feed
   sns [N]       Sensor-only mode (--guard sense) + wallpaper
   snr [N]       Raw-board benchmark (--guard off)
   snf [N]       Full-guard assisted mode + wallpaper

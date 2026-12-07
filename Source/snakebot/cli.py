@@ -89,6 +89,8 @@ def build_parser():
                    help="re-render a saved *_best.ans board into a multi-era wallpaper and exit (no game/API needed)")
     p.add_argument("--gallery", action="store_true",
                    help="build a lightweight HTML browser (index.html) for --log-dir to browse runs in all 10 aesthetics and exit")
+    p.add_argument("--stream", action="store_true",
+                   help="stream each call and AI response live in the bot pane as moves happen")
     p.add_argument("--version", action="version", version=f"snake_bot.py {VERSION}")
     p.add_argument("--no-log", action="store_true", help="don't keep a log")
     return p
@@ -145,6 +147,8 @@ def main():
             extra += ["--log", str(Path(args.log).resolve())]
         if args.wallpaper:
             extra += ["--wallpaper", "--wallpaper-style", args.wallpaper_style]
+        if args.stream:
+            extra.append("--stream")
         launch(extra)
         return
 
@@ -167,7 +171,8 @@ def main():
     try:
         play(args.target, args.games, args.hold, player=player, log=log,
              settings=session_settings(args), shot_base=shot_base,
-             wallpaper=args.wallpaper, wallpaper_style=args.wallpaper_style)
+             wallpaper=args.wallpaper, wallpaper_style=args.wallpaper_style,
+             stream=args.stream)
     except KeyboardInterrupt:
         print()
     except JevStop as e:

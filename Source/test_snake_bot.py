@@ -16,6 +16,7 @@ from snakebot import guard as guard_mod
 from snakebot import launcher
 from snakebot import pathfinding as pf
 from snakebot import report
+from snakebot import runner
 from snakebot import screen as scr
 from snakebot.players import jev as jevmod
 from snakebot.players import wire
@@ -379,6 +380,40 @@ class WallpaperTests(unittest.TestCase):
             for era in cfg.WALLPAPER_STYLES:
                 self.assertTrue((out / "_gallery" / f"openrouter_20261207_105506_{era}.svg").exists())
                 self.assertTrue((out / "_gallery" / f"openrouter_20261207_105506_{era}.svg.js").exists())
+
+
+class StreamLogTests(unittest.TestCase):
+    def test_format_stream_line_covers_live_forced_late_and_error(self):
+        live = runner.format_stream_line(
+            1, 7, 3,
+            {
+                "options": ["Up", "Right"],
+                "answer": {"choice": "Right", "confidence": 0.82, "probabilities": {"Right": 0.88, "Up": 0.12}},
+                "response_ms": 142.3,
+                "input_tokens": 684,
+            },
+            pressed="Right",
+        )
+        self.assertIn("G1 #007 s=3", live)
+        self.assertIn("[Up,Right] -> Right", live)
+        self.assertIn("conf 0.82", live)
+        self.assertIn("R:88% U:12%", live)
+        self.assertIn("142ms", live)
+        self.assertIn("684t", live)
+        self.assertIn("key:Right", live)
+
+        forced = runner.format_stream_line(1, 8, 3, {"options": ["Right"], "forced": True}, pressed=None)
+        self.assertIn("[FORCED 0ms]", forced)
+
+        late = runner.format_stream_line(
+            1, 9, 3,
+            {"options": ["Up", "Down"], "answer": {"choice": "Up"}, "response_ms": 312.0},
+            pressed=None, late_reason_str="snake moved",
+        )
+        self.assertIn("LATE (snake moved)", late)
+
+        err = runner.format_stream_line(1, 10, 3, {"options": ["Up"], "error": "timeout"}, pressed=None)
+        self.assertIn("ERROR: timeout", err)
 
 
 if __name__ == "__main__":

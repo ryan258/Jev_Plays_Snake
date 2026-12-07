@@ -116,8 +116,62 @@ def wait_for_quit(target):
             termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
+def format_stream_line(game_num, move_num, score, info, pressed, late_reason_str=None, color=False):
+    """Format one move's call and response as a compact, readable streaming log line."""
+    c_reset = "\033[0m" if color else ""
+    c_dim = "\033[2m" if color else ""
+    c_cyan = "\033[36m" if color else ""
+    c_yellow = "\033[33m" if color else ""
+    c_red = "\033[31m" if color else ""
+
+    opts = info.get("options") or []
+    opts_str = ",".join(opts) if opts else "-"
+    prefix = f"G{game_num} #{move_num:03d} s={score:<3} [{opts_str}]"
+
+    if "error" in info:
+        err = str(info["error"])
+        if len(err) > 70:
+            err = err[:67] + "..."
+        return f"{c_red}{prefix} -> ERROR: {err}{c_reset}"
+
+    if info.get("forced"):
+        choice = info.get("choice") or (opts[0] if opts else "?")
+        key_part = f" key:{pressed}" if pressed else ""
+        return f"{c_dim}{prefix} -> {choice} [FORCED 0ms]{key_part}{c_reset}"
+
+    ans = info.get("answer") or {}
+    choice = ans.get("choice") or info.get("choice") or "?"
+    details = []
+    if isinstance(ans.get("confidence"), (int, float)):
+        details.append(f"conf {ans['confidence']:.2f}")
+    probs = ans.get("probabilities")
+    if isinstance(probs, dict) and probs:
+        top = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
+        details.append(" ".join(f"{k[0]}:{round(v * 100)}%" for k, v in top))
+    if ans.get("plan"):
+        plan_txt = str(ans["plan"]).replace("\n", " ").strip()
+        if len(plan_txt) > 48:
+            plan_txt = plan_txt[:45] + "..."
+        details.append(f'"{plan_txt}"')
+    detail_str = f" ({' | '.join(details)})" if details else ""
+
+    ms = info.get("response_ms")
+    ms_str = f" {ms:.0f}ms" if isinstance(ms, (int, float)) else ""
+    toks = info.get("input_tokens")
+    tok_str = f" {toks}t" if isinstance(toks, int) and toks > 0 else ""
+
+    if late_reason_str:
+        return f"{c_yellow}{prefix} -> {choice}{detail_str}{ms_str}{tok_str} LATE ({late_reason_str}){c_reset}"
+
+    if info.get("fallback_used"):
+        return f"{c_yellow}{prefix} -> {choice} [FALLBACK]{ms_str} key:{pressed or '-'}{c_reset}"
+
+    key_part = f" key:{pressed}" if pressed else " (straight)"
+    return f"{c_cyan}{prefix} -> {choice}{c_reset}{detail_str}{ms_str}{tok_str}{c_dim}{key_part}{c_reset}"
+
+
 def play(target, max_games, hold, player, log, settings, shot_base,
-         wallpaper=False, wallpaper_style=DEFAULT_WALLPAPER_STYLE):
+         wallpaper=False, wallpaper_style=DEFAULT_WALLPAPER_STYLE, stream=False):
     """Watch the game and play it until max_games are done (0 = no limit) or the game closes.
 
     The loop does this over and over:
@@ -248,6 +302,13 @@ def play(target, max_games, hold, player, log, settings, shot_base,
             log.write("move", game=games + 1, move=game.moves, score=s.score,
                       late=reason is not None, late_reason=reason, key_pressed=pressed,
                       previous_key_landed_late=key_missed, **info)
+            if stream:
+                line = format_stream_line(
+                    games + 1, game.moves, s.score, info, pressed,
+                    late_reason_str=reason, color=sys.stdout.isatty(),
+                )
+                print("\r\033[K" + line, flush=True)
+                status = ""
             if is_jev and player.stop:  # out of credits, bad key, or too many failures
                 raise JevStop(player.stop)
 
