@@ -54,7 +54,7 @@ class BaseAIPlayer:
     def __init__(self, model, guard=DEFAULT_GUARD, compact_grid=True):
         self.model = model
         self.guard = guard
-        self.compact_grid = compact_grid and guard != "off"
+        self.compact_grid = compact_grid and guard not in ("off", "sense")
         self.conn = None           # one internet connection, reused so each call is fast
         self.conn_timeout = None
         self.times = []            # how long each answer took (ms)
@@ -148,7 +148,7 @@ class BaseAIPlayer:
         self.last_score = s.score
         options, descriptions, fallback_dir = analyze_candidates(
             s, self.tracker, self.since_food, guard=self.guard)
-        board = s.grid_text(compact=self.compact_grid)
+        board = s.sensor_text() if self.guard == "sense" else s.grid_text(compact=self.compact_grid)
         info = {"board": board, "options": options, "fallback_dir": fallback_dir}
 
         # Only one move left? No need to ask the AI. Answer instantly.

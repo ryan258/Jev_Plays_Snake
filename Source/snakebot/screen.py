@@ -163,6 +163,54 @@ class Screen:
             return header + "\n" + "\n".join("".join(row) for row in grid)
         return "\n".join(" ".join(row) for row in grid)
 
+    def sensor_text(self, radius=3, full_board_max_cells=200):
+        """Tokenizer-friendly perception around the head (no pathfinder hints).
+
+        Includes coordinates, relative offsets to food/tail, wall distances, and either the
+        full unclipped board (when cols * rows <= full_board_max_cells, e.g. 16x9) or a
+        centered (2*radius+1)x(2*radius+1) crop where '#' marks out-of-bounds walls."""
+        hx, hy = self.head
+        heading = KEY_NAMES.get(self.heading(), "None")
+        parts = [
+            f"Board={self.cols}x{self.rows}",
+            f"Head={self.head}",
+            f"Heading={heading}",
+            f"Len={len(self.body) + 1}",
+            f"Walls(U={hy},D={self.rows - 1 - hy},L={hx},R={self.cols - 1 - hx})",
+        ]
+        if self.food is not None:
+            fx, fy = self.food
+            dx, dy = fx - hx, fy - hy
+            parts.append(f"Food={self.food} FoodDelta=({dx:+d},{dy:+d}) FoodDist={abs(dx) + abs(dy)}")
+        if self.tail is not None:
+            tx, ty = self.tail
+            parts.append(f"Tail={self.tail} TailDelta=({tx - hx:+d},{ty - hy:+d})")
+
+        def cell_char(x, y):
+            if not (0 <= x < self.cols and 0 <= y < self.rows):
+                return "#"
+            if (x, y) == self.head:
+                return "H"
+            if (x, y) == self.food:
+                return "F"
+            if (x, y) == self.neck:
+                return "N"
+            if (x, y) == self.tail:
+                return "T"
+            if (x, y) in self.body:
+                return "B"
+            return "."
+
+        if self.cols * self.rows <= full_board_max_cells:
+            rows = ["".join(cell_char(x, y) for x in range(self.cols)) for y in range(self.rows)]
+            label = f"Full {self.cols}x{self.rows} (H head, N neck, B body, T tail, F food, . empty):"
+        else:
+            rows = ["".join(cell_char(x, y) for x in range(hx - radius, hx + radius + 1))
+                    for y in range(hy - radius, hy + radius + 1)]
+            size = 2 * radius + 1
+            label = f"Local {size}x{size} (# wall, H head, N neck, B body, T tail, F food, . empty):"
+        return " ".join(parts) + f"\n{label}\n" + "\n".join(rows)
+
 
 def read_screen(text):
     """Turn a captured screen into a Screen. Returns None if no game board is showing."""

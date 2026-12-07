@@ -11,7 +11,30 @@ from .pathfinding import advance, bfs, clear_steps_ahead, flood_area, plan, tail
 from .prompts import JEV_DESCRIPTIONS
 
 
-def describe_move(s, snake, name, nxt, fallback_dir):
+def describe_sense_move(s, name):
+    """Describe one candidate move using purely local sensory facts (no pathfinder or flood-fill)."""
+    d = NAME_DIRS[name]
+    ahead = s.cell_ahead(d)
+    nxt = (s.head[0] + d[0], s.head[1] + d[1])
+    if ahead != "safe":
+        return f"{JEV_DESCRIPTIONS[name]} Next cell {nxt}: {ahead} (crash)."
+    if s.food is not None and nxt == s.food:
+        cell_kind = "food"
+    elif s.tail is not None and nxt == s.tail:
+        cell_kind = "tail (vacating)"
+    else:
+        cell_kind = "empty"
+    clear = clear_steps_ahead(s, d)
+    food_note = ""
+    if s.food is not None:
+        cur_dist = abs(s.head[0] - s.food[0]) + abs(s.head[1] - s.food[1])
+        nxt_dist = abs(nxt[0] - s.food[0]) + abs(nxt[1] - s.food[1])
+        relation = "eats food" if nxt_dist == 0 else ("closer to food" if nxt_dist < cur_dist else "farther from food")
+        food_note = f", {relation} (dist {nxt_dist})"
+    return f"{JEV_DESCRIPTIONS[name]} Next cell {nxt}: {cell_kind}, clear {clear} step(s) straight{food_note}."
+
+
+def describe_move(s, snake, name, nxt):
     """Work out how good one safe move is. Returns (text for the AI, open area, tail reachable?)."""
     d = NAME_DIRS[name]
     if snake is not None:
@@ -37,9 +60,8 @@ def describe_move(s, snake, name, nxt, fallback_dir):
         food_note = f"shortest path to food {food_steps} steps"
     else:
         food_note = "no direct path to food (follow tail)"
-    preferred = " [verifier preferred]" if fallback_dir == d else ""
     text = (f"{JEV_DESCRIPTIONS[name]} Target {nxt}: clear {clear_steps_ahead(s, d)} step(s) straight, "
-            f"open area {area} cells ({tail_note}), {food_note}.{preferred}")
+            f"open area {area} cells ({tail_note}), {food_note}.")
     return text, area, tail_ok
 
 
@@ -52,7 +74,8 @@ def analyze_candidates(s, tracker, since_food, guard=DEFAULT_GUARD):
       fallback_dir  the path-finder's own best direction, used if the AI is too slow
 
     guard "off"    offer every move except the reversal, with plain descriptions
-    guard "prompt" offer every move, but add warnings and hints to the descriptions
+    guard "sense"  offer every move except the reversal, with local sensory facts (no pathfinder)
+    guard "prompt" offer every move, with lookahead warnings and reachability facts
     guard "safe"   drop moves that hit a wall or the body right away
     guard "full"   also drop moves that trap the snake (its tail becomes unreachable)
     """
@@ -63,11 +86,15 @@ def analyze_candidates(s, tracker, since_food, guard=DEFAULT_GUARD):
         opts = list(non_reverse)
         random.shuffle(opts)
         return opts, {name: JEV_DESCRIPTIONS[name] for name in opts}, heading
+    if guard == "sense":  # perception-only: local sensors, no pathfinder hints or move filtering
+        opts = list(non_reverse)
+        random.shuffle(opts)
+        return opts, {name: describe_sense_move(s, name) for name in opts}, heading
 
     tracker.update(s)
     snake = tracker.snake
 
-    # The path-finder's favourite move (our backup answer).
+    # The path-finder's favourite move (our backup answer on timeouts in safe/full modes).
     restless = since_food > s.cols * s.rows * 2
     if snake is not None:
         best_cell = plan(snake, s.food, s.cols, s.rows, restless)
@@ -85,7 +112,7 @@ def analyze_candidates(s, tracker, since_food, guard=DEFAULT_GUARD):
             descriptions[name] = f"{JEV_DESCRIPTIONS[name]} DANGER: hits {ahead} immediately at {nxt}."
             continue
         safe_names.append(name)
-        descriptions[name], areas[name], tail_ok = describe_move(s, snake, name, nxt, fallback_dir)
+        descriptions[name], areas[name], tail_ok = describe_move(s, snake, name, nxt)
         if tail_ok:
             viable_names.append(name)
 

@@ -26,8 +26,9 @@ from curses.textpad import rectangle
 VERSION = "1.1"
 
 # ---- Settings you can change ----
-MAX_COLS, MAX_ROWS = 40, 20  # the biggest board allowed (squares across, squares down)
-MIN_COLS, MIN_ROWS = 12, 6   # the smallest board that is still fun
+MAX_COLS = int(os.environ.get("SNAKE_COLS", "16"))  # default 16x9 (16:9) for fast demos & widescreen wallpapers
+MAX_ROWS = int(os.environ.get("SNAKE_ROWS", "9"))
+MIN_COLS, MIN_ROWS = 5, 5    # the smallest board that fits the starting snake
 START_LENGTH = 4             # how long the snake is at the start
 START_DELAY = 0.3            # seconds between steps
 SPEEDUP = 1.0                # each food multiplies the delay by this (1.0 = same speed forever)
@@ -67,7 +68,7 @@ class Game:
 
     def reset(self):
         """Start a fresh game."""
-        cx, cy = self.cols // 2, self.rows // 2
+        cx, cy = max(self.cols // 2, START_LENGTH - 1), self.rows // 2
         self.snake = deque((cx - i, cy) for i in range(START_LENGTH))  # the first square is the head
         self.occupied = set(self.snake)  # a quick way to ask "is this square part of the snake?"
         self.direction = RIGHT

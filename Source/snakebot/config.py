@@ -8,9 +8,9 @@ from pathlib import Path
 
 # Borrow the game's own settings so the bot and the game always agree.
 try:
-    from snake import SPEEDUP, START_DELAY, START_LENGTH
+    from snake import MAX_COLS, MAX_ROWS, SPEEDUP, START_DELAY, START_LENGTH
 except Exception as _e:  # noqa: BLE001
-    START_LENGTH, START_DELAY, SPEEDUP = 4, 0.3, 1.0
+    MAX_COLS, MAX_ROWS, START_LENGTH, START_DELAY, SPEEDUP = 16, 9, 4, 0.3, 1.0
     print(f"snake_bot: could not read snake.py ({_e}); using the game's default settings.", file=sys.stderr)
 
 VERSION = "1.7"
@@ -38,9 +38,16 @@ OPENROUTER_BILLING_URL = "https://openrouter.ai/settings/credits"
 
 PRICE_PER_TOKEN = 0.042 / 1_000_000  # Jev's published price: $0.042 per million input tokens
 
-GUARDS = ("full", "safe", "prompt", "off")
+GUARDS = ("full", "safe", "prompt", "sense", "off")
 
 DEFAULT_GUARD = "off"  # "off" = the fair test; the others are "assisted"
+
+WALLPAPER_STYLES = (
+    "impressionist", "ukiyoe", "sumie", "bauhaus", "rothko",
+    "artnouveau", "pointillism", "stainedglass", "watercolor", "vaporcalm",
+)
+
+DEFAULT_WALLPAPER_STYLE = "impressionist"
 
 REQUEST_TIMEOUT = 1.0     # seconds to wait for the AI. The snake moves every 0.3 s, so late answers are useless.
 
@@ -60,7 +67,8 @@ MUST_TURN_MIN_TIMEOUT = 0.08  # shortest wait for the AI when the snake MUST tur
 
 MUST_TURN_RESERVE = 0.030     # time saved for pressing the key on those frames
 
-# The smallest terminal that fits the full 40 x 20 board. A smaller window gives a smaller
-# board, which would quietly change the results, so the launcher refuses to start in one.
-MIN_TERMINAL_COLS, MIN_TERMINAL_ROWS = 90, 33
+# The smallest terminal that fits the configured board (scales with SNAKE_COLS/SNAKE_ROWS:
+# 50 x 22 for the 16 x 9 default, 90 x 33 for 40 x 20).
+MIN_TERMINAL_COLS = max(50, MAX_COLS * 2 + 10)
+MIN_TERMINAL_ROWS = max(20, MAX_ROWS + 13)
 DEFAULT_LOG_DIR = HERE.parent / "Outputs"  # where logs and best-game screens go
