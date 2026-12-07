@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Jev Plays Snake — V2 Update: What Is the Secret?</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root {
+    color-scheme: dark;
+    --bg: #0f1622;
+    --panel: #172132;
+    --panel-2: #1d2a40;
+    --border: #2a3b56;
+    --text: #edf2f7;
+    --muted: #9fb0c7;
+    --mint: #6fd3bd;
+    --gold: #f4cf72;
+    --coral: #ee7c68;
+    --sky: #7bb6e8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #090d14;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    line-height: 1.45;
+  }
+  .deck {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding: 24px 16px 88px;
+  }
+  .slide {
+    width: min(1200px, 96vw);
+    aspect-ratio: 16 / 9;
+    background: radial-gradient(circle at 85% 15%, #1a2a42 0%, var(--bg) 58%, #0b111b 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 44px 54px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .slide.presentation-hidden { display: none; }
+  .eyebrow {
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mint);
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0 0 14px;
+    font-size: clamp(1.9rem, 3.6vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    margin: 0 0 12px;
+    font-size: clamp(1.4rem, 2.5vw, 2.15rem);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+  }
+  .lead {
+    font-size: clamp(1rem, 1.4vw, 1.24rem);
+    color: var(--muted);
+    max-width: 78ch;
+    margin: 0;
+  }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 12px;
+    margin-top: 16px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+  }
+  .card.highlight {
+    border-color: rgba(244, 207, 114, 0.55);
+    background: linear-gradient(180deg, rgba(244, 207, 114, 0.08), var(--panel));
+  }
+  .card.mint {
+    border-color: rgba(111, 211, 189, 0.5);
+    background: linear-gradient(180deg, rgba(111, 211, 189, 0.08), var(--panel));
+  }
+  .kpi {
+    font-size: clamp(1.8rem, 3vw, 2.7rem);
+    font-weight: 800;
+    line-height: 1.05;
+    margin: 6px 0;
+  }
+  .kpi.gold { color: var(--gold); }
+  .kpi.mint { color: var(--mint); }
+  .kpi.coral { color: var(--coral); }
+  .kpi.sky { color: var(--sky); }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  .cols-2 {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 28px;
+    align-items: center;
+    flex: 1;
+  }
+  .cols-2-even {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: stretch;
+    flex: 1;
+  }
+  ul.clean {
+    margin: 12px 0 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 1.02rem;
+  }
+  ul.clean li strong { color: #ffffff; }
+  code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.88em;
+    color: var(--gold);
+  }
+  pre.codebox {
+    margin: 0;
+    background: #0a1019;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: #dbe6f5;
+    overflow: hidden;
+  }
+  .bar-wrap {
+    margin: 14px 0 10px;
+    background: #0b111b;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    height: 36px;
+    display: flex;
+    overflow: hidden;
+  }
+  .seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0b111b;
+    white-space: nowrap;
+  }
+  .seg.forced { background: var(--sky); width: 57.1%; }
+  .seg.two { background: var(--mint); width: 30.4%; }
+  .seg.three { background: var(--gold); width: 12.5%; }
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 3px;
+    background: #090e16;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    aspect-ratio: 16 / 9;
+  }
+  .cell { border-radius: 3px; background: #182334; }
+  .cell.B { background: #3b8d69; }
+  .cell.N { background: #36a9a6; }
+  .cell.T { background: #4a7db3; }
+  .cell.H { background: #e87a64; box-shadow: 0 0 8px rgba(238, 124, 104, 0.7); }
+  .cell.F { background: #f4cf72; box-shadow: 0 0 8px rgba(244, 207, 114, 0.7); }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.84rem;
+  }
+  .quote {
+    border-left: 3px solid var(--gold);
+    padding: 10px 18px;
+    background: rgba(244, 207, 114, 0.06);
+    border-radius: 0 10px 10px 0;
+    font-size: 1.05rem;
+    color: #f5ebd1;
+    margin-top: 16px;
+  }
+  .toolbar {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(16, 24, 38, 0.94);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    backdrop-filter: blur(10px);
+    z-index: 20;
+    font-size: 0.86rem;
+  }
+  .toolbar button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .toolbar button:hover { border-color: var(--mint); }
+  .toolbar span { color: var(--muted); min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; }
+  @media print {
+    html, body { background: var(--bg); }
+    .toolbar { display: none !important; }
+    .deck { padding: 0; gap: 0; display: block; }
+    .slide, .slide.presentation-hidden {
+      display: flex !important;
+      width: 13.333in;
+      height: 7.5in;
+      aspect-ratio: auto;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      break-after: page;
+      page-break-after: always;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+  <!-- SLIDE 1: TITLE -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Jev Plays Snake · V2 Update</div>
+      <h1>"What Is the Secret?"</h1>
+      <p class="lead">
+        How the <strong>exact same TypeSafe Jev model</strong> went from averaging <strong>6.6–9.3</strong>
+        (under 5% board fill) to filling <strong>90.3% of the board</strong> in a single
+        <strong>score-126, 4,967-move</strong> live game for <strong>$0.059</strong>.
+      </p>
+      <div class="quote">
+        "Wow that looks awesome — what is the secret?" — Stephen Witty (V1 originator)
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="muted">Model Weights Changed</div>
+        <div class="kpi sky">0</div>
+        <div class="muted">Same <code>typesafe/jev-1.13</code> via OpenRouter</div>
+      </div>
+      <div class="card mint">
+        <div class="muted">Perception-Only Jump</div>
+        <div class="kpi mint">2.5&times;</div>
+        <div class="muted">Avg 6.59 &rarr; 16.83 with zero filtering</div>
+      </div>
+      <div class="card highlight">
+        <div class="muted">Full Hybrid Peak</div>
+        <div class="kpi gold">126</div>
+        <div class="muted">130 / 144 cells filled &middot; 25 min &middot; $0.059</div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Follow-up to Jev Plays Snake V1 (11/12/26)</span>
+      <span>December 7, 2026 &middot; 1 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: PROGRESSION -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">The Progression</div>
+      <h2>Same Model, Three Distinct Tiers</h2>
+      <p class="lead">Every number below was recomputed directly from the <code>.jsonl</code> run logs.</p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="eyebrow" style="color:var(--coral)">Tier 1 &middot; Raw Board (<code>--guard off</code>)</div>
+        <div class="kpi coral">6.6 – 9.3</div>
+        <ul class="clean" style="font-size:0.9rem">
+          <li><strong>Theirs (40&times;20, 100g):</strong> avg 9.28, best 27 (3.9% fill)</li>
+          <li><strong>Ours (20&times;20, 100g):</strong> avg 6.59, best 16 (5.0% fill)</li>
+          <li><strong>95–96%</strong> ended in unforced 1-step suicides</li>
+        </ul>
+      </div>
+      <div class="card mint">
+        <div class="eyebrow">Tier 2 &middot; Perception Only (<code>--guard sense</code>)</div>
+        <div class="kpi mint">16.83 avg</div>
+        <ul class="clean" style="font-size:0.9rem">
+          <li><strong>16&times;9 (6g):</strong> scores 17, 23, 16, 12, 16, 17</li>
+          <li><strong>Best 23</strong> = 18.8% board fill</li>
+          <li><strong>0</strong> move filtering &middot; <strong>0</strong> pathfinder hints &middot; <strong>100%</strong> live AI</li>
+        </ul>
+      </div>
+      <div class="card highlight">
+        <div class="eyebrow" style="color:var(--gold)">Tier 3 &middot; Hybrid Guard (<code>--guard full</code>)</div>
+        <div class="kpi gold">126</div>
+        <ul class="clean" style="font-size:0.9rem">
+          <li><strong>16&times;9 (1g):</strong> 130 / 144 cells = <strong>90.3% fill</strong></li>
+          <li><strong>4,967 moves</strong> (~24m 50s) &middot; <strong>$0.0588</strong></li>
+          <li><strong>2,132</strong> live Jev choices + <strong>2,835</strong> 0 ms corridors</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Raw baseline remains untouched under <code>--guard off</code>; assisted logs are tagged <code>"assisted": true</code></span>
+      <span>2 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: SECRET 1 — DIAGNOSIS -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Secret #1 &middot; The Diagnosis</div>
+      <h2>Raw Jev Wasn't Bad at Strategy — It Was Playing Blindfolded</h2>
+    </div>
+    <div class="cols-2">
+      <div>
+        <ul class="clean">
+          <li>Re-analyzing both 100-game raw runs showed <strong>96 / 100</strong> (V1) and <strong>95 / 100</strong> (rerun) ended with Jev stepping directly into a wall or its own body while a safe move was open.</li>
+          <li><strong>Why?</strong> Space-padded ASCII grids (<code>. . . H . . .</code>) merge variable runs of dots under BPE tokenization, breaking vertical column alignment.</li>
+          <li>A single-pass ~150 ms System 1 model cannot count columns across rows to see what sits directly above or below <code>H</code>.</li>
+          <li>Meanwhile, any answer past ~260 ms on a 300 ms tick is dropped and the snake keeps going straight.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="eyebrow" style="color:var(--coral)">What Raw ASCII Looks Like to a Tokenizer</div>
+        <pre class="codebox">. . . . . . . . . . . . . . . .
+. . . . . . . . B B B B . . . .
+. . . . . . . . B N H B . . . .
+. . . . F . . . B B B B . . . .</pre>
+        <p class="muted" style="margin:12px 0 0">
+          Runs of <code>" . . . "</code> collapse into unequal token widths.
+          Columns drift visually in token space — so <code>H</code> loses track of its immediate neighbors.
+        </p>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Source: <code>docs/a-story-of-2-100-game-python-runs.md</code></span>
+      <span>3 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: SECRET 2 — PERCEPTION ONLY -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Secret #2 &middot; Fix Perception First</div>
+      <h2><code>--guard sense</code>: 2.5&times; Score With Zero Filtering or Pathfinder</h2>
+    </div>
+    <div class="cols-2">
+      <div class="card">
+        <div class="eyebrow">Tokenizer-Friendly Sensor View (<code>Screen.sensor_text</code>)</div>
+        <pre class="codebox">Board=16x9 Head=(8,4) Heading=Right Len=4
+Walls(U=4,D=4,L=8,R=7) Food=(0,3)
+FoodDelta=(-8,-1) FoodDist=9 TailDelta=(-3,+0)
+Full 16x9:
+................
+F...............
+.....TBNH.......</pre>
+        <p class="muted" style="margin:12px 0 0">
+          Plus 1-cell sensory facts per move (empty / food / tail / wall / body, straight clearance, closer/farther from food).
+          <strong>No BFS, no flood-fill, no filtered options.</strong>
+        </p>
+      </div>
+      <div>
+        <ul class="clean">
+          <li><strong>1,005 / 1,005 moves</strong> offered all 3 non-reversal directions.</li>
+          <li><strong>Avg 16.83</strong> (best <strong>23</strong> = 18.8% of 16&times;9) vs. 6.59 raw on 20&times;20.</li>
+          <li><strong>What still killed it:</strong> neat late-game coils that trapped <code>H</code> inside a 1-cell pocket.</li>
+          <li><strong>Lesson:</strong> fixing perception removes 1-step blunders, revealing the true hard problem in Snake — <em>multi-step topology</em>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Logs: <code>openrouter_20261207_104454.jsonl</code> &amp; <code>105506.jsonl</code></span>
+      <span>4 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: SECRET 3 — DETERMINISTIC TOPOLOGY -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Secret #3 &middot; System 1 + Deterministic Invariants</div>
+      <h2><code>--guard full</code>: Let Code Enforce Physics, Let Jev Route</h2>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="eyebrow" style="color:var(--sky)">1. 1-Step Safety Filter</div>
+        <p class="muted" style="color:var(--text)">
+          Drops moves that collide with a wall or body on the very next tick. Eliminates the 95% unforced-suicide failure mode.
+        </p>
+      </div>
+      <div class="card mint">
+        <div class="eyebrow">2. Tail-Reachability Check</div>
+        <p class="muted" style="color:var(--text)">
+          Runs a sub-millisecond flood-fill after each candidate step and drops moves that trap the head in a pocket where the tail becomes unreachable.
+        </p>
+      </div>
+      <div class="card highlight">
+        <div class="eyebrow" style="color:var(--gold)">3. 0 ms Corridor Short-Circuit</div>
+        <p class="muted" style="color:var(--text)">
+          When only <strong>1</strong> non-trapping move exists, the bot presses it in <strong>0 ms</strong> — skipping the network hop, cutting cost, and beating the 300 ms clock.
+        </p>
+      </div>
+    </div>
+    <div class="quote" style="margin-top:14px">
+      We also removed <code>[verifier preferred]</code> tags from option descriptions: surviving moves get objective facts (open area, tail reachability, food distance), and Jev chooses freely among them.
+    </div>
+    <div class="foot">
+      <span>Implementation: <code>Source/snakebot/guard.py</code> &amp; <code>players/base.py</code></span>
+      <span>5 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: INSIDE THE SCORE-126 RUN -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Honest Attribution &middot; Inside the Score-126 Game</div>
+      <h2>4,967 Moves, 130 / 144 Cells Filled, $0.0588 Total Cost</h2>
+    </div>
+    <div class="cols-2">
+      <div>
+        <div class="muted"><strong>Exact move breakdown</strong> (<code>openrouter_20261207_121530.jsonl</code>):</div>
+        <div class="bar-wrap" aria-label="Move breakdown: 57.1% forced, 30.4% 2-way Jev, 12.5% 3-way Jev">
+          <div class="seg forced">57.1% Forced (2,835)</div>
+          <div class="seg two">30.4% 2-way</div>
+          <div class="seg three">12.5%</div>
+        </div>
+        <ul class="clean" style="font-size:0.94rem">
+          <li><strong>2,132 live Jev decisions</strong> (1,510 two-way + 622 three-way), median <strong>154.7 ms</strong>.</li>
+          <li><strong>2,835 forced 0 ms corridors</strong> — saved 57% of API calls &amp; kept late answers to <strong>0.54%</strong> (27 / 4,967).</li>
+          <li><strong>How it ended:</strong> on move 4,967, all 3 adjacent cells around <code>H</code> were solid body (0 safe moves left).</li>
+        </ul>
+      </div>
+      <div>
+        <div class="board-grid" id="finalBoard" aria-label="Final 16x9 board showing 130 of 144 cells filled"></div>
+        <div class="muted" style="margin-top:8px;text-align:center">
+          Actual final frame: <strong>Score 126</strong> &middot; Length <strong>130 / 144</strong> (90.3% full)
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Green = body &middot; Teal = neck &middot; Blue = tail &middot; Coral = head &middot; Gold = food</span>
+      <span>6 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: BONUS — ART & TOOLING -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Bonus &middot; Turning Runs Into Art</div>
+      <h2>16:9 Widescreen Boards, 10 Art Eras &amp; Instant Outputs Gallery</h2>
+    </div>
+    <div class="cols-2-even">
+      <div class="card">
+        <div class="eyebrow">Art-Era Wallpaper Studio</div>
+        <p class="muted" style="color:var(--text)">
+          Every finalized board can be exported as a pure, full-bleed <strong>2560&times;1440</strong> wallpaper (<code>--wallpaper</code> or <code>--rerender</code>) across 10 aesthetics:
+        </p>
+        <div class="pills">
+          <span class="pill">Impressionist</span>
+          <span class="pill">Ukiyo-e</span>
+          <span class="pill">Sumi-e</span>
+          <span class="pill">Bauhaus</span>
+          <span class="pill">Rothko</span>
+          <span class="pill">Art Nouveau</span>
+          <span class="pill">Pointillism</span>
+          <span class="pill">Stained Glass</span>
+          <span class="pill">Watercolor</span>
+          <span class="pill">Hiroshi Nagai</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="eyebrow" style="color:var(--gold)">Lightweight Outputs Browser (<code>sng</code>)</div>
+        <ul class="clean" style="font-size:0.94rem">
+          <li>Zero-server static HTML gallery (<code>Outputs/index.html</code>) for every saved run.</li>
+          <li><strong>5 live tonal sliders</strong> (Brightness, Contrast, Saturation, Warmth, Hue) + Reset.</li>
+          <li><strong>1-click 2560&times;1440 PNG &amp; SVG export</strong> with tonal adjustments baked in.</li>
+          <li>Default board is <code>16&times;9</code> for fast demos &amp; widescreen art; set <code>SNAKE_COLS=40 SNAKE_ROWS=20</code> anytime for the V1 benchmark.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Pure Python standard library &middot; 38 unit &amp; architecture tests passing</span>
+      <span>7 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: TAKEAWAYS -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">Summary &middot; The Takeaway</div>
+      <h2>The Secret Isn't a Bigger Model — It's Respecting System 1</h2>
+    </div>
+    <div class="cards">
+      <div class="card mint">
+        <div class="eyebrow">1. Perception First</div>
+        <p class="muted" style="color:var(--text)">
+          Tokenizer-aligned coordinates and local sensors unlocked a <strong>2.5&times; jump</strong> before adding a single guardrail.
+        </p>
+      </div>
+      <div class="card">
+        <div class="eyebrow" style="color:var(--sky)">2. Deterministic Invariants</div>
+        <p class="muted" style="color:var(--text)">
+          Enforce 1-step safety and tail-reachability topology in Python; spend Jev's ~150 ms intuition on real 2- and 3-way choices.
+        </p>
+      </div>
+      <div class="card highlight">
+        <div class="eyebrow" style="color:var(--gold)">3. Keep Benchmarks Honest</div>
+        <p class="muted" style="color:var(--text)">
+          <code>--guard off</code> stays the untouched raw benchmark; <code>sense</code> and <code>full</code> are clearly labeled so every result stays transparent.
+        </p>
+      </div>
+    </div>
+    <div class="quote">
+      Full write-up &amp; verified log numbers: <code>docs/why-jev-is-now-a-master-snake-player-compared-to-before.md</code>
+    </div>
+    <div class="foot">
+      <span>Jev Plays Snake &middot; V2 Update</span>
+      <span>8 / 8</span>
+    </div>
+  </section>
+
+</main>
+
+<div class="toolbar" role="region" aria-label="Presentation controls">
+  <button id="prevBtn" type="button">&larr; Prev</button>
+  <span id="counter">1 / 8</span>
+  <button id="nextBtn" type="button">Next &rarr;</button>
+  <button id="modeBtn" type="button">Slide View</button>
+  <button id="printBtn" type="button">Print / Save PDF</button>
+</div>
+
+<script>
+const FINAL_BOARD = [
+  "BBBBBBBBB...TBBB",
+  "B.BBHNBBB....BBB",
+  "B.BBBBBBBBBBBBBB",
+  "B.BBB.BBBBBBBBBB",
+  "B.BBBBBBBBBBBBBB",
+  "B.BBBBBBBBBBBBBB",
+  "BBBFBBBBBBBBBBBB",
+  "BBBBBBBBBBBBBBBB",
+  "BBBBBBBBBBBBBBBB",
+];
+const boardEl = document.getElementById("finalBoard");
+for (const row of FINAL_BOARD) {
+  for (const ch of row) {
+    const div = document.createElement("div");
+    div.className = "cell" + (ch !== "." ? " " + ch : "");
+    boardEl.appendChild(div);
+  }
+}
+
+const slides = Array.from(document.querySelectorAll(".slide"));
+const counter = document.getElementById("counter");
+const modeBtn = document.getElementById("modeBtn");
+let singleMode = false;
+let current = 0;
+
+function updateView() {
+  counter.textContent = `${current + 1} / ${slides.length}`;
+  slides.forEach((s, i) => s.classList.toggle("presentation-hidden", singleMode && i !== current));
+  if (!singleMode) slides[current].scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+document.getElementById("prevBtn").addEventListener("click", () => {
+  current = Math.max(0, current - 1);
+  updateView();
+});
+document.getElementById("nextBtn").addEventListener("click", () => {
+  current = Math.min(slides.length - 1, current + 1);
+  updateView();
+});
+modeBtn.addEventListener("click", () => {
+  singleMode = !singleMode;
+  modeBtn.textContent = singleMode ? "Scroll All" : "Slide View";
+  updateView();
+});
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+    if (singleMode || e.key !== " ") {
+      e.preventDefault();
+      current = Math.min(slides.length - 1, current + 1);
+      updateView();
+    }
+  } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+    e.preventDefault();
+    current = Math.max(0, current - 1);
+    updateView();
+  }
+});
+</script>
+</body>
+</html>
