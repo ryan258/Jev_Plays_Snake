@@ -17,6 +17,7 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 
 ### Reports / Documentation:
 - [A story of 2 100-game Python runs](docs/a-story-of-2-100-game-python-runs.md) (comparing the 2026-11-07 TypeSafe direct run with the 2026-11-17 OpenRouter rerun)
+- [Project Aliases & Short Commands](docs/aliases.md) (quick reference for `sn`, `sns`, `snr`, `snart`, `sntest`, etc.)
 - A presentation that covers the project can be found below:
 - [Presentation Link](Presentations/Jev_Plays_Snake_V1_111226.pdf)
 - Example run recorded:
@@ -36,6 +37,13 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 - Press Q in the game to stop early; once a run finishes, press Q, Esc, or Enter in the bot pane (or Q in the game) to close both panes
 - Each run writes a log (.jsonl, plus a readable .txt) and the best game's screen (.html and .ans) to the `Outputs/` directory (configurable with `--log-dir`), plus optional art-era wallpapers (`_wallpaper.svg` and `_wallpaper.html`) when `--wallpaper` is enabled
 - The bot stops with a message if the TypeSafe or OpenRouter account runs out of credits, the API key is rejected, or 10 calls in a row fail
+
+### Shortcuts / Project Aliases:
+To avoid typing long commands (or `cd Source`), load [aliases.zsh](aliases.zsh):
+```zsh
+source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
+```
+Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). Add that `source` line to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`) to load them in every new terminal.
 
 ### Command Line Options:
 snake.py (the game) has no command line options. Keys while playing:
