@@ -22,7 +22,7 @@ from .env import key_env_var, load_api_key, load_dotenv
 from .launcher import key_handoff_file, launch
 from .players import make_player
 from .players.base import JevStop
-from .report import rerender_wallpaper
+from .report import build_gallery, rerender_wallpaper
 from .runlog import Log, session_settings
 from .runner import play
 
@@ -87,6 +87,8 @@ def build_parser():
                    help=f"art era for wallpaper export (default: {DEFAULT_WALLPAPER_STYLE})")
     p.add_argument("--rerender", metavar="FILE",
                    help="re-render a saved *_best.ans board into a multi-era wallpaper and exit (no game/API needed)")
+    p.add_argument("--gallery", action="store_true",
+                   help="build a lightweight HTML browser (index.html) for --log-dir to browse runs in all 10 aesthetics and exit")
     p.add_argument("--version", action="version", version=f"snake_bot.py {VERSION}")
     p.add_argument("--no-log", action="store_true", help="don't keep a log")
     return p
@@ -100,6 +102,13 @@ def main():
         except (OSError, ValueError) as e:
             sys.exit(f"Could not re-render {args.rerender}: {e}")
         print(f"Wallpaper ({args.wallpaper_style}) saved to:\n  {svg_path}\n  {html_path}")
+        return
+    if args.gallery:
+        try:
+            index_path, count = build_gallery(args.log_dir, default_style=args.wallpaper_style)
+        except OSError as e:
+            sys.exit(f"Could not build gallery in {args.log_dir}: {e}")
+        print(f"Outputs gallery ({count} run(s)) saved to:\n  {index_path}")
         return
     loaded_env = load_dotenv(args.env_file)
     apply_env_defaults(args)

@@ -342,6 +342,8 @@ class WallpaperTests(unittest.TestCase):
             self.assertNotIn("<text", svg)
             viewer = html_path.read_text()
             self.assertIn("Download PNG (2560&times;1440)", viewer)
+            self.assertIn('data-tone="brightness"', viewer)
+            self.assertIn("ctx.filter = toneFilter()", viewer)
             for era in cfg.WALLPAPER_STYLES:
                 self.assertIn(f'id="tpl-{era}"', viewer)
 
@@ -353,6 +355,30 @@ class WallpaperTests(unittest.TestCase):
             self.assertEqual(svg_path.name, "run_wallpaper.svg")
             self.assertTrue(html_path.exists())
             self.assertIn('filter="url(#velvet)"', svg_path.read_text())
+
+    def test_build_gallery_generates_index_and_cached_era_svgs(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            ans = out / "openrouter_20261207_105506_best.ans"
+            ans.write_text(
+                "Snake: best game of the run (OpenRouter)\n"
+                "Game 3 of 3: score 17, ended by body after 176 moves, 2026-12-07 10:57:21\n\n"
+                + render(16, 9, [(8, 4), (7, 4), (6, 4), (5, 4)], food=(12, 2), score=17)
+            )
+            (out / "openrouter_20261207_105506_best.html").write_text("<html></html>")
+            index_path, count = report.build_gallery(out, default_style="ukiyoe")
+            self.assertEqual(count, 1)
+            self.assertTrue(index_path.exists())
+            page = index_path.read_text()
+            self.assertIn('closedby="any"', page)
+            self.assertIn("openrouter_20261207_105506", page)
+            self.assertIn('"defaultStyle": "ukiyoe"', page)
+            self.assertIn("--tone-filter", page)
+            self.assertIn("TONE_SPECS", page)
+            self.assertIn("Download PNG", page)
+            for era in cfg.WALLPAPER_STYLES:
+                self.assertTrue((out / "_gallery" / f"openrouter_20261207_105506_{era}.svg").exists())
+                self.assertTrue((out / "_gallery" / f"openrouter_20261207_105506_{era}.svg.js").exists())
 
 
 if __name__ == "__main__":

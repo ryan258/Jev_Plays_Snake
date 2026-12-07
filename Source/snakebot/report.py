@@ -3,8 +3,10 @@ and optional Impressionist monitor wallpaper (.svg + PNG-exporting .html)."""
 
 import hashlib
 import html
+import json
 import math
 import random
+import re
 from pathlib import Path
 
 from .config import DEFAULT_WALLPAPER_STYLE, WALLPAPER_STYLES
@@ -692,9 +694,16 @@ def wallpaper_viewer_html(svgs_by_style, active_style, title, stem, width=WALLPA
   html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1320; overflow: hidden; }}
   #stage {{ width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }}
   #stage svg {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-  #bar {{ position: fixed; right: 18px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 8px;
-          opacity: 0.22; transition: opacity .25s ease; }}
-  #bar:hover {{ opacity: 0.96; }}
+  #bar {{ position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+          opacity: 0.22; transition: opacity .25s ease; max-width: calc(100vw - 36px); }}
+  #bar:hover, #bar:focus-within {{ opacity: 0.96; }}
+  .row {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }}
+  .tone-row {{ background: rgba(15, 25, 40, 0.88); border: 1px solid rgba(200, 176, 122, 0.40);
+               border-radius: 8px; padding: 8px 12px; color: #e9e2d0; font-family: -apple-system, system-ui, sans-serif;
+               font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }}
+  .tone-row label {{ display: inline-flex; align-items: center; gap: 6px; }}
+  .tone-row input[type="range"] {{ width: 84px; accent-color: #f4d58d; cursor: pointer; }}
+  .tone-row output {{ min-width: 36px; text-align: right; color: #f4d58d; font-variant-numeric: tabular-nums; }}
   button {{ background: rgba(15, 25, 40, 0.84); color: #e9e2d0; border: 1px solid rgba(200, 176, 122, 0.45);
             border-radius: 6px; padding: 7px 12px; font-family: Georgia, serif; font-size: 13px; cursor: pointer; }}
   button:hover {{ background: rgba(34, 54, 77, 0.95); }}
@@ -705,12 +714,51 @@ def wallpaper_viewer_html(svgs_by_style, active_style, title, stem, width=WALLPA
 <div id="stage">{svgs_by_style[active_style]}</div>
 {templates}
 <div id="bar">
-  {buttons}
-  <button id="dlPng">Download PNG ({width}&times;{height})</button>
+  <div class="tone-row" role="group" aria-label="Tonal adjustments">
+    <label>Bright <input type="range" data-tone="brightness" min="50" max="150" value="100"><output data-tone-out="brightness">100%</output></label>
+    <label>Contrast <input type="range" data-tone="contrast" min="50" max="175" value="100"><output data-tone-out="contrast">100%</output></label>
+    <label>Sat <input type="range" data-tone="saturation" min="0" max="200" value="100"><output data-tone-out="saturation">100%</output></label>
+    <label>Warmth <input type="range" data-tone="warmth" min="0" max="100" value="0"><output data-tone-out="warmth">0%</output></label>
+    <label>Hue <input type="range" data-tone="hue" min="-180" max="180" value="0"><output data-tone-out="hue">0&deg;</output></label>
+    <button id="toneReset" type="button">Reset</button>
+  </div>
+  <div class="row">
+    {buttons}
+    <button id="dlPng" type="button">Download PNG ({width}&times;{height})</button>
+  </div>
 </div>
 <script>
 let currentStyle = "{active_style}";
 const stage = document.getElementById("stage");
+const TONE_DEFAULTS = {{ brightness: 100, contrast: 100, saturation: 100, warmth: 0, hue: 0 }};
+const tone = Object.assign({{}}, TONE_DEFAULTS);
+
+function toneFilter() {{
+  return `brightness(${{tone.brightness}}%) contrast(${{tone.contrast}}%) saturate(${{tone.saturation}}%) sepia(${{tone.warmth}}%) hue-rotate(${{tone.hue}}deg)`;
+}}
+function applyTone() {{
+  const f = toneFilter();
+  const svg = stage.querySelector("svg");
+  if (svg) svg.style.filter = f;
+  for (const [k, v] of Object.entries(tone)) {{
+    const inp = document.querySelector(`input[data-tone="${{k}}"]`);
+    const out = document.querySelector(`output[data-tone-out="${{k}}"]`);
+    if (inp) inp.value = String(v);
+    if (out) out.textContent = k === "hue" ? `${{v}}\u00b0` : `${{v}}%`;
+  }}
+}}
+document.querySelectorAll("input[data-tone]").forEach((inp) => {{
+  inp.addEventListener("input", () => {{
+    tone[inp.dataset.tone] = Number(inp.value);
+    applyTone();
+  }});
+}});
+document.getElementById("toneReset").addEventListener("click", () => {{
+  Object.assign(tone, TONE_DEFAULTS);
+  applyTone();
+}});
+applyTone();
+
 document.querySelectorAll("button.era").forEach((btn) => {{
   btn.addEventListener("click", () => {{
     const style = btn.dataset.style;
@@ -718,6 +766,7 @@ document.querySelectorAll("button.era").forEach((btn) => {{
     if (!tpl) return;
     currentStyle = style;
     stage.innerHTML = tpl.innerHTML;
+    applyTone();
     document.querySelectorAll("button.era").forEach((b) => b.classList.toggle("active", b === btn));
   }});
 }});
@@ -729,7 +778,9 @@ document.getElementById("dlPng").addEventListener("click", () => {{
   img.onload = () => {{
     const c = document.createElement("canvas");
     c.width = {width}; c.height = {height};
-    c.getContext("2d").drawImage(img, 0, 0, {width}, {height});
+    const ctx = c.getContext("2d");
+    ctx.filter = toneFilter();
+    ctx.drawImage(img, 0, 0, {width}, {height});
     URL.revokeObjectURL(url);
     const a = document.createElement("a");
     a.download = "{safe_stem}_" + currentStyle + ".png";
@@ -776,3 +827,769 @@ def rerender_wallpaper(ans_path, style=DEFAULT_WALLPAPER_STYLE, width=WALLPAPER_
         "cause": "won" if "YOU WIN" in text else "finished",
     }
     return save_wallpaper(base, shot, "Snake", style=style, width=width, height=height)
+
+
+# ---- Lightweight Outputs Gallery Browser ------------------------------------------
+
+_TITLE_PLAYER_RE = re.compile(r"\(([^)]+)\)\s*$")
+_CAPTION_RE = re.compile(
+    r"Game\s+(?P<game>\d+)\s+of\s+(?P<games>\d+):\s+score\s+(?P<score>\d+),\s+"
+    r"ended by\s+(?P<cause>[^,]+?)\s+after\s+(?P<moves>\d+)\s+moves,\s+(?P<time>.+)$"
+)
+
+
+def _parse_ans_meta(ans_path, text, s):
+    """Extract display metadata from a saved *_best.ans file and its parsed Screen."""
+    lines = text.splitlines()
+    title_line = lines[0].strip() if lines else ""
+    caption_line = lines[1].strip() if len(lines) > 1 else ""
+    m_player = _TITLE_PLAYER_RE.search(title_line)
+    m_cap = _CAPTION_RE.search(caption_line)
+    stem = ans_path.stem[:-5] if ans_path.stem.endswith("_best") else ans_path.stem
+    player = m_player.group(1) if m_player else stem.split("_", 1)[0]
+    cause = m_cap.group("cause") if m_cap else ("won" if "YOU WIN" in text else "finished")
+    won = cause == "won" or "YOU WIN" in text
+    score = int(m_cap.group("score")) if m_cap else (s.score or 0)
+    return {
+        "stem": stem,
+        "player": player,
+        "score": score,
+        "board": f"{s.cols}x{s.rows}",
+        "cols": s.cols,
+        "rows": s.rows,
+        "won": won,
+        "cause": cause,
+        "game": int(m_cap.group("game")) if m_cap else None,
+        "games": int(m_cap.group("games")) if m_cap else None,
+        "moves": int(m_cap.group("moves")) if m_cap else None,
+        "time": m_cap.group("time").strip() if m_cap else "",
+        "caption": caption_line or f"Score {score} on {s.cols}×{s.rows}",
+        "mtime": ans_path.stat().st_mtime,
+    }
+
+
+def gallery_html(items, default_style=DEFAULT_WALLPAPER_STYLE):
+    """Build a lightweight, self-contained HTML browser for Outputs/ with 10 aesthetic previews."""
+    styles_payload = [{"id": k, "label": STYLE_LABELS[k]} for k in WALLPAPER_STYLES]
+    data_json = json.dumps(
+        {"defaultStyle": default_style, "styles": styles_payload, "items": items},
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Jev Plays Snake — Outputs Gallery</title>
+<style>
+  :root {{
+    color-scheme: light dark;
+    --bg-light: #f4f2ec;
+    --bg-dark: #11161f;
+    --surface-light: #ffffff;
+    --surface-dark: #1a2230;
+    --border-light: #d8d2c5;
+    --border-dark: #2c384d;
+    --text-light: #1e2430;
+    --text-dark: #e8ecf2;
+    --muted-light: #5c6675;
+    --muted-dark: #98a6bb;
+    --accent-light: #2b6b58;
+    --accent-dark: #74c6b8;
+    --accent-text-light: #ffffff;
+    --accent-text-dark: #0e1a18;
+    --gold-light: #a87414;
+    --gold-dark: #f4d58d;
+
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --border: var(--border-light);
+    --text: var(--text-light);
+    --muted: var(--muted-light);
+    --accent: var(--accent-light);
+    --accent-text: var(--accent-text-light);
+    --gold: var(--gold-light);
+    --tone-filter: none;
+  }}
+  @media (prefers-color-scheme: dark) {{
+    :root {{
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --accent-text: var(--accent-text-dark);
+      --gold: var(--gold-dark);
+    }}
+  }}
+  @supports (color: light-dark(white, black)) {{
+    :root {{
+      --bg: light-dark(var(--bg-light), var(--bg-dark));
+      --surface: light-dark(var(--surface-light), var(--surface-dark));
+      --border: light-dark(var(--border-light), var(--border-dark));
+      --text: light-dark(var(--text-light), var(--text-dark));
+      --muted: light-dark(var(--muted-light), var(--muted-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+      --gold: light-dark(var(--gold-light), var(--gold-dark));
+    }}
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.45;
+  }}
+  header {{
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+  }}
+  .top-row {{
+    max-width: 1440px;
+    margin: 0 auto 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }}
+  h1 {{ margin: 0; font-size: 1.15rem; font-weight: 650; }}
+  .summary {{ color: var(--muted); font-size: 0.9rem; margin-left: 10px; font-weight: 400; }}
+  .controls {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+  input[type="search"], select {{
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 0.88rem;
+  }}
+  .era-bar {{
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }}
+  .tone-bar {{
+    max-width: 1440px;
+    margin: 10px auto 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }}
+  .tone-bar label {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }}
+  .tone-bar input[type="range"] {{
+    width: 92px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }}
+  .tone-bar output {{
+    min-width: 38px;
+    text-align: right;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }}
+  .lb-foot .tone-bar {{ margin: 0; padding-top: 8px; }}
+  button.era, .btn {{
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font: inherit;
+    font-size: 0.84rem;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }}
+  button.era:hover, .btn:hover {{ border-color: var(--accent); }}
+  button.era[aria-pressed="true"] {{
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    font-weight: 600;
+  }}
+  main {{
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px;
+  }}
+  .grid {{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+  }}
+  .card {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }}
+  .thumb-btn {{
+    padding: 0;
+    border: 0;
+    background: #0c131e;
+    cursor: pointer;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    overflow: hidden;
+    display: block;
+  }}
+  .thumb-btn img {{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: var(--tone-filter);
+    transition: transform 0.2s ease;
+  }}
+  .thumb-btn:hover img, .thumb-btn:focus-visible img {{ transform: scale(1.02); }}
+  .meta {{ padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }}
+  .meta-top {{ display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }}
+  .score {{ font-weight: 700; font-size: 1rem; }}
+  .score.won {{ color: var(--gold); }}
+  .pill {{
+    font-size: 0.78rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 7px;
+  }}
+  .sub {{ font-size: 0.82rem; color: var(--muted); }}
+  .links {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }}
+  .links .btn {{ border-radius: 7px; padding: 3px 9px; font-size: 0.78rem; }}
+  .empty {{
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+  }}
+  dialog {{
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text);
+    max-width: min(94vw, 1280px);
+    width: 100%;
+    max-height: 92vh;
+  }}
+  dialog[open] {{ display: flex; flex-direction: column; }}
+  dialog:modal {{ overscroll-behavior: contain; }}
+  dialog::backdrop {{
+    background: rgba(8, 12, 20, 0.78);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }}
+  .lb-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }}
+  .lb-head h1 {{ font-size: 1rem; }}
+  .lb-stage {{
+    background: #0b111c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    max-height: 64vh;
+  }}
+  .lb-stage img {{ width: 100%; height: 100%; object-fit: contain; display: block; filter: var(--tone-filter); }}
+  .lb-foot {{
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }}
+  .lb-actions {{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }}
+  .lb-group {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+  .hint {{ font-size: 0.78rem; color: var(--muted); }}
+</style>
+</head>
+<body>
+<header>
+  <div class="top-row">
+    <div>
+      <h1 style="display:inline">Jev Plays Snake — Outputs</h1>
+      <span id="summary" class="summary"></span>
+    </div>
+    <div class="controls">
+      <input id="filter" type="search" placeholder="Filter (score, 16x9, won, player…)" aria-label="Filter runs">
+      <select id="sort" aria-label="Sort runs">
+        <option value="newest">Newest first</option>
+        <option value="score">Highest score</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+    </div>
+  </div>
+  <div id="globalEras" class="era-bar" role="group" aria-label="Preview aesthetic"></div>
+  <div id="globalTone" class="tone-bar" role="group" aria-label="Tonal adjustments"></div>
+</header>
+<main>
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" hidden>No matching runs found in Outputs/.</div>
+</main>
+
+<dialog id="lightbox" closedby="any" aria-labelledby="lb-title">
+  <div class="lb-head">
+    <h1 id="lb-title">Run Preview</h1>
+    <form method="dialog">
+      <button type="submit" class="btn" autofocus>Close</button>
+    </form>
+  </div>
+  <div class="lb-stage">
+    <img id="lb-img" alt="Snake board artwork preview">
+  </div>
+  <div class="lb-foot">
+    <div id="lbEras" class="era-bar" role="group" aria-label="Lightbox aesthetic"></div>
+    <div id="lbTone" class="tone-bar" role="group" aria-label="Lightbox tonal adjustments"></div>
+    <div class="lb-actions">
+      <div class="lb-group">
+        <button id="lb-prev" type="button" class="btn">&larr; Prev</button>
+        <button id="lb-next" type="button" class="btn">Next &rarr;</button>
+        <span class="hint">Keys: &larr;/&rarr; navigate · 1–9/0 switch aesthetic · Esc close</span>
+      </div>
+      <div id="lb-links" class="lb-group"></div>
+    </div>
+  </div>
+</dialog>
+
+<script type="application/json" id="gallery-data">{data_json}</script>
+<script>
+const DATA = JSON.parse(document.getElementById("gallery-data").textContent);
+const STYLES = DATA.styles;
+const PNG_W = {WALLPAPER_W}, PNG_H = {WALLPAPER_H};
+const svgCache = new Map();
+const svgWaiters = new Map();
+window.__snakeSvgReady = (key, svgText) => {{
+  svgCache.set(key, svgText);
+  const list = svgWaiters.get(key) || [];
+  svgWaiters.delete(key);
+  list.forEach((fn) => fn(svgText));
+}};
+
+function loadSvgText(item, style) {{
+  const key = item.stem + "_" + style;
+  if (svgCache.has(key)) return Promise.resolve(svgCache.get(key));
+  return new Promise((resolve, reject) => {{
+    const existing = svgWaiters.get(key);
+    if (existing) {{
+      existing.push(resolve);
+      return;
+    }}
+    svgWaiters.set(key, [resolve]);
+    const sc = document.createElement("script");
+    sc.src = "_gallery/" + encodeURIComponent(item.stem) + "_" + encodeURIComponent(style) + ".svg.js";
+    sc.onload = () => sc.remove();
+    sc.onerror = () => {{
+      svgWaiters.delete(key);
+      sc.remove();
+      reject(new Error("Could not load SVG payload for " + key));
+    }};
+    document.head.appendChild(sc);
+  }});
+}}
+
+function currentToneFilter() {{
+  const isDefault = TONE_SPECS.every((s) => tone[s.key] === s.def);
+  return isDefault
+    ? "none"
+    : `brightness(${{tone.brightness}}%) contrast(${{tone.contrast}}%) saturate(${{tone.saturation}}%) sepia(${{tone.warmth}}%) hue-rotate(${{tone.hue}}deg)`;
+}}
+
+async function downloadPng(item, style, btn) {{
+  const prev = btn ? btn.textContent : "";
+  if (btn) {{ btn.disabled = true; btn.textContent = "Rendering…"; }}
+  try {{
+    const svgText = await loadSvgText(item, style);
+    const blob = new Blob([svgText], {{ type: "image/svg+xml;charset=utf-8" }});
+    const url = URL.createObjectURL(blob);
+    await new Promise((resolve, reject) => {{
+      const img = new Image();
+      img.onload = () => {{
+        const c = document.createElement("canvas");
+        c.width = PNG_W; c.height = PNG_H;
+        const ctx = c.getContext("2d");
+        ctx.filter = currentToneFilter();
+        ctx.drawImage(img, 0, 0, PNG_W, PNG_H);
+        URL.revokeObjectURL(url);
+        const a = document.createElement("a");
+        a.download = `${{item.stem}}_${{style}}.png`;
+        a.href = c.toDataURL("image/png");
+        a.click();
+        resolve();
+      }};
+      img.onerror = () => {{
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not rasterize SVG"));
+      }};
+      img.src = url;
+    }});
+  }} finally {{
+    if (btn) {{ btn.disabled = false; btn.textContent = prev; }}
+  }}
+}}
+const STORAGE_KEY = "jev-snake-gallery-style";
+const TONE_STORAGE_KEY = "jev-snake-gallery-tone";
+const TONE_SPECS = [
+  {{ key: "brightness", label: "Brightness", min: 50, max: 150, def: 100, unit: "%" }},
+  {{ key: "contrast",   label: "Contrast",   min: 50, max: 175, def: 100, unit: "%" }},
+  {{ key: "saturation", label: "Saturation", min: 0,  max: 200, def: 100, unit: "%" }},
+  {{ key: "warmth",     label: "Warmth",     min: 0,  max: 100, def: 0,   unit: "%" }},
+  {{ key: "hue",        label: "Hue",        min: -180, max: 180, def: 0, unit: "\u00b0" }},
+];
+let tone = Object.fromEntries(TONE_SPECS.map((s) => [s.key, s.def]));
+try {{
+  const savedTone = JSON.parse(localStorage.getItem(TONE_STORAGE_KEY) || "null");
+  if (savedTone && typeof savedTone === "object") {{
+    for (const s of TONE_SPECS) {{
+      if (typeof savedTone[s.key] === "number" && Number.isFinite(savedTone[s.key])) {{
+        tone[s.key] = Math.min(s.max, Math.max(s.min, savedTone[s.key]));
+      }}
+    }}
+  }}
+}} catch (_) {{}}
+let activeStyle = localStorage.getItem(STORAGE_KEY) || DATA.defaultStyle;
+if (!STYLES.some((s) => s.id === activeStyle)) activeStyle = DATA.defaultStyle;
+let visibleItems = [];
+let lbIndex = -1;
+
+const gridEl = document.getElementById("grid");
+const emptyEl = document.getElementById("empty");
+const summaryEl = document.getElementById("summary");
+const filterEl = document.getElementById("filter");
+const sortEl = document.getElementById("sort");
+const dialog = document.getElementById("lightbox");
+const lbTitle = document.getElementById("lb-title");
+const lbImg = document.getElementById("lb-img");
+const lbLinks = document.getElementById("lb-links");
+
+function svgPath(item, style) {{
+  return "_gallery/" + encodeURIComponent(item.stem) + "_" + encodeURIComponent(style) + ".svg";
+}}
+
+function makeEraButtons(container) {{
+  container.textContent = "";
+  STYLES.forEach((st, idx) => {{
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "era";
+    btn.dataset.style = st.id;
+    btn.setAttribute("aria-pressed", String(st.id === activeStyle));
+    btn.textContent = st.label;
+    btn.title = "Shortcut key: " + ((idx + 1) % 10);
+    btn.addEventListener("click", () => setStyle(st.id));
+    container.appendChild(btn);
+  }});
+}}
+
+function setStyle(style) {{
+  activeStyle = style;
+  localStorage.setItem(STORAGE_KEY, style);
+  document.querySelectorAll("button.era").forEach((b) => {{
+    b.setAttribute("aria-pressed", String(b.dataset.style === style));
+  }});
+  document.querySelectorAll("img[data-stem]").forEach((img) => {{
+    const item = DATA.items.find((x) => x.stem === img.dataset.stem);
+    if (item) img.src = svgPath(item, style);
+  }});
+  document.querySelectorAll("a[data-svg-stem]").forEach((a) => {{
+    const item = DATA.items.find((x) => x.stem === a.dataset.svgStem);
+    if (item) {{
+      a.href = svgPath(item, style);
+      a.download = item.stem + "_" + style + ".svg";
+    }}
+  }});
+  if (dialog.open && lbIndex >= 0) renderLightbox();
+}}
+
+function makeLink(label, href, downloadName) {{
+  const a = document.createElement("a");
+  a.className = "btn";
+  a.textContent = label;
+  a.href = href;
+  if (downloadName) {{
+    a.download = downloadName;
+  }} else {{
+    a.target = "_blank";
+    a.rel = "noopener";
+  }}
+  return a;
+}}
+
+function renderGrid() {{
+  const q = filterEl.value.trim().toLowerCase();
+  const mode = sortEl.value;
+  visibleItems = DATA.items.filter((it) => {{
+    if (!q) return true;
+    const hay = `${{it.stem}} ${{it.player}} ${{it.board}} score:${{it.score}} ${{it.cause}} ${{it.time}} ${{it.won ? "won" : ""}}`.toLowerCase();
+    return hay.includes(q);
+  }});
+  visibleItems.sort((a, b) => {{
+    if (mode === "score") return (b.score - a.score) || (b.mtime - a.mtime);
+    if (mode === "oldest") return a.mtime - b.mtime;
+    return b.mtime - a.mtime;
+  }});
+
+  summaryEl.textContent = `${{visibleItems.length}} of ${{DATA.items.length}} runs · ${{STYLES.length}} aesthetics`;
+  gridEl.textContent = "";
+  emptyEl.hidden = visibleItems.length > 0;
+
+  visibleItems.forEach((item, idx) => {{
+    const card = document.createElement("article");
+    card.className = "card";
+
+    const thumbBtn = document.createElement("button");
+    thumbBtn.type = "button";
+    thumbBtn.className = "thumb-btn";
+    thumbBtn.setAttribute("aria-label", `Preview ${{item.stem}} (score ${{item.score}})`);
+    thumbBtn.addEventListener("click", () => openLightbox(idx));
+
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.dataset.stem = item.stem;
+    img.src = svgPath(item, activeStyle);
+    img.alt = `${{item.player}} score ${{item.score}} on ${{item.board}}`;
+    thumbBtn.appendChild(img);
+    card.appendChild(thumbBtn);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+
+    const top = document.createElement("div");
+    top.className = "meta-top";
+    const score = document.createElement("span");
+    score.className = "score" + (item.won ? " won" : "");
+    score.textContent = item.won ? `Score ${{item.score}} ★ WIN` : `Score ${{item.score}}`;
+    const board = document.createElement("span");
+    board.className = "pill";
+    board.textContent = `${{item.board}} · ${{item.player}}`;
+    top.append(score, board);
+
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = item.caption;
+
+    const links = document.createElement("div");
+    links.className = "links";
+    const pngBtn = document.createElement("button");
+    pngBtn.type = "button";
+    pngBtn.className = "btn";
+    pngBtn.textContent = "PNG";
+    pngBtn.addEventListener("click", () => downloadPng(item, activeStyle, pngBtn));
+    links.appendChild(pngBtn);
+    const svgDl = makeLink("SVG", svgPath(item, activeStyle), `${{item.stem}}_${{activeStyle}}.svg`);
+    svgDl.dataset.svgStem = item.stem;
+    links.appendChild(svgDl);
+    if (item.wallpaperHtml) links.appendChild(makeLink("PNG Studio", item.wallpaperHtml));
+    if (item.bestHtml) links.appendChild(makeLink("Terminal", item.bestHtml));
+    if (item.logTxt) links.appendChild(makeLink("Log", item.logTxt));
+
+    meta.append(top, sub, links);
+    card.appendChild(meta);
+    gridEl.appendChild(card);
+  }});
+}}
+
+function openLightbox(index) {{
+  lbIndex = index;
+  renderLightbox();
+  if (!dialog.open) dialog.showModal();
+}}
+
+function renderLightbox() {{
+  const item = visibleItems[lbIndex];
+  if (!item) return;
+  lbTitle.textContent = `${{item.player}} — Score ${{item.score}} (${{item.board}}) · ${{item.time || item.stem}}`;
+  lbImg.src = svgPath(item, activeStyle);
+  lbImg.alt = `${{item.stem}} in ${{activeStyle}} style`;
+  lbLinks.textContent = "";
+  const lbPng = document.createElement("button");
+  lbPng.type = "button";
+  lbPng.className = "btn";
+  lbPng.textContent = `Download PNG (${{PNG_W}}×${{PNG_H}})`;
+  lbPng.addEventListener("click", () => downloadPng(item, activeStyle, lbPng));
+  lbLinks.appendChild(lbPng);
+  lbLinks.appendChild(makeLink("Download SVG", svgPath(item, activeStyle), `${{item.stem}}_${{activeStyle}}.svg`));
+  if (item.wallpaperHtml) lbLinks.appendChild(makeLink("PNG Export Studio", item.wallpaperHtml));
+  if (item.bestHtml) lbLinks.appendChild(makeLink("Terminal Screen", item.bestHtml));
+  if (item.logTxt) lbLinks.appendChild(makeLink("Run Log", item.logTxt));
+}}
+
+document.getElementById("lb-prev").addEventListener("click", () => {{
+  if (!visibleItems.length) return;
+  lbIndex = (lbIndex - 1 + visibleItems.length) % visibleItems.length;
+  renderLightbox();
+}});
+document.getElementById("lb-next").addEventListener("click", () => {{
+  if (!visibleItems.length) return;
+  lbIndex = (lbIndex + 1) % visibleItems.length;
+  renderLightbox();
+}});
+
+// Fallback light-dismiss for browsers without native closedby="any" (e.g., Safari)
+if (!("closedBy" in HTMLDialogElement.prototype)) {{
+  const outside = (e) => {{
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  }};
+  let pressedOutside = false;
+  dialog.addEventListener("pointerdown", (e) => {{ pressedOutside = outside(e); }});
+  dialog.addEventListener("pointerup", (e) => {{ if (pressedOutside && outside(e)) dialog.close(); }});
+}}
+
+document.addEventListener("keydown", (e) => {{
+  if (!dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowLeft") {{
+    e.preventDefault();
+    document.getElementById("lb-prev").click();
+  }} else if (e.key === "ArrowRight") {{
+    e.preventDefault();
+    document.getElementById("lb-next").click();
+  }} else if (e.key >= "0" && e.key <= "9") {{
+    const idx = e.key === "0" ? 9 : Number(e.key) - 1;
+    if (STYLES[idx]) setStyle(STYLES[idx].id);
+  }}
+}});
+
+filterEl.addEventListener("input", renderGrid);
+sortEl.addEventListener("change", renderGrid);
+
+function makeToneBar(container) {{
+  container.textContent = "";
+  TONE_SPECS.forEach((spec) => {{
+    const label = document.createElement("label");
+    label.append(spec.label + " ");
+    const inp = document.createElement("input");
+    inp.type = "range";
+    inp.min = String(spec.min);
+    inp.max = String(spec.max);
+    inp.value = String(tone[spec.key]);
+    inp.dataset.tone = spec.key;
+    inp.addEventListener("input", () => {{
+      tone[spec.key] = Number(inp.value);
+      applyTone();
+    }});
+    const out = document.createElement("output");
+    out.dataset.toneOut = spec.key;
+    out.textContent = tone[spec.key] + spec.unit;
+    label.append(inp, out);
+    container.appendChild(label);
+  }});
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "btn";
+  reset.textContent = "Reset tone";
+  reset.addEventListener("click", () => {{
+    for (const spec of TONE_SPECS) tone[spec.key] = spec.def;
+    applyTone();
+  }});
+  container.appendChild(reset);
+}}
+
+function applyTone() {{
+  document.documentElement.style.setProperty("--tone-filter", currentToneFilter());
+  localStorage.setItem(TONE_STORAGE_KEY, JSON.stringify(tone));
+  for (const spec of TONE_SPECS) {{
+    document.querySelectorAll(`input[data-tone="${{spec.key}}"]`).forEach((el) => {{
+      el.value = String(tone[spec.key]);
+    }});
+    document.querySelectorAll(`output[data-tone-out="${{spec.key}}"]`).forEach((el) => {{
+      el.textContent = tone[spec.key] + spec.unit;
+    }});
+  }}
+}}
+
+makeEraButtons(document.getElementById("globalEras"));
+makeEraButtons(document.getElementById("lbEras"));
+makeToneBar(document.getElementById("globalTone"));
+makeToneBar(document.getElementById("lbTone"));
+applyTone();
+renderGrid();
+</script>
+</body>
+</html>
+"""
+
+
+def build_gallery(outputs_dir, default_style=DEFAULT_WALLPAPER_STYLE, width=WALLPAPER_W, height=WALLPAPER_H):
+    """Build a lightweight HTML outputs browser (index.html + cached _gallery/*.svg) for outputs_dir.
+
+    Returns (index_path, count_of_runs)."""
+    root = Path(outputs_dir).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    cache_dir = root / "_gallery"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    items = []
+    ans_files = sorted(root.glob("*_best.ans"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for ans_path in ans_files:
+        try:
+            text = ans_path.read_text()
+        except OSError:
+            continue
+        s = read_screen(text)
+        if s is None or s.cols <= 0 or s.rows <= 0:
+            continue
+        meta = _parse_ans_meta(ans_path, text, s)
+        stem = meta["stem"]
+        src_mtime = meta["mtime"]
+        for era in WALLPAPER_STYLES:
+            svg_file = cache_dir / f"{stem}_{era}.svg"
+            js_file = cache_dir / f"{stem}_{era}.svg.js"
+            need_svg = not svg_file.exists() or svg_file.stat().st_mtime < src_mtime
+            need_js = need_svg or not js_file.exists() or js_file.stat().st_mtime < src_mtime
+            if need_svg:
+                svg_text = screen_to_art_svg(s, style=era, won=meta["won"], width=width, height=height)
+                svg_file.write_text(svg_text)
+            elif need_js:
+                svg_text = svg_file.read_text()
+            if need_js:
+                js_file.write_text(f"window.__snakeSvgReady({json.dumps(f'{stem}_{era}')},{json.dumps(svg_text)});\n")
+        meta["bestHtml"] = f"{stem}_best.html" if (root / f"{stem}_best.html").exists() else None
+        meta["wallpaperHtml"] = f"{stem}_wallpaper.html" if (root / f"{stem}_wallpaper.html").exists() else None
+        meta["logTxt"] = f"{stem}.txt" if (root / f"{stem}.txt").exists() else None
+        items.append(meta)
+
+    index_path = root / "index.html"
+    index_path.write_text(gallery_html(items, default_style=default_style))
+    return index_path, len(items)
