@@ -28,13 +28,13 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 - No extra Python packages are needed, only Python's standard library
 - tmux is required: sudo apt install tmux
 - Provide an API key via `.env` (copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY`), environment variables, or `jev_key.txt` in the directory the bot is started from
-- Make the terminal at least 90 columns by 33 lines before starting, so the full 40 x 20 board fits
+- The default board is 16 × 9 (16:9 widescreen, requiring at least a 50 × 22 terminal). Set `SNAKE_COLS` and `SNAKE_ROWS` to change it (for example, `SNAKE_COLS=40 SNAKE_ROWS=20` for the original 40 × 20 benchmark board, which needs at least a 90 × 33 terminal)
 - Run the commands below from the `Source/` directory that holds `snake.py` and `snake_bot.py`
 - Play the game yourself: `python3 snake.py` (arrow keys steer, P pauses, Q quits)
 - Watch Jev play one game: `python3 snake_bot.py --games 1`
 - Watch the built-in path-finding player instead (no API calls): `python3 snake_bot.py --player algorithm --games 1` (one game can run for hours)
-- Press Q in the game to stop early
-- Each run writes a log (.jsonl, plus a readable .txt) and the best game's screen (.html and .ans) to the `Outputs/` directory (configurable with `--log-dir`)
+- Press Q in the game to stop early; once a run finishes, press Q, Esc, or Enter in the bot pane (or Q in the game) to close both panes
+- Each run writes a log (.jsonl, plus a readable .txt) and the best game's screen (.html and .ans) to the `Outputs/` directory (configurable with `--log-dir`), plus optional art-era wallpapers (`_wallpaper.svg` and `_wallpaper.html`) when `--wallpaper` is enabled
 - The bot stops with a message if the TypeSafe or OpenRouter account runs out of credits, the API key is rejected, or 10 calls in a row fail
 
 ### Command Line Options:
@@ -47,9 +47,9 @@ snake.py (the game) has no command line options. Keys while playing:
 - snake_bot.py (the bot) opens a tmux session with the game on top and the bot's stats below, then plays:
 - --player jev | openrouter | algorithm: who picks the moves (default from `SNAKE_PLAYER` in `.env`, or `openrouter` if `OPENROUTER_API_KEY` is set, else `jev`)
 - --env-file FILE: load environment variables from FILE (default searches `./.env`, `Source/.env`, `../.env`)
-- --guard off | safe | prompt | full: how much help the AI gets. Default `off` = raw board, the benchmark (the results above are raw-board). The other modes are ASSISTED runs and are not comparable with raw-board scores (logs are marked "ASSISTED"): `safe` filters 1-step wall/body collisions, `prompt` adds lookahead notes to the prompt without filtering, `full` also filters dead-end pockets. `safe` and `full` also short-circuit forced 1-option turns in 0 ms and fall back to the path-finder on must-turn frames
+- --guard off | sense | prompt | safe | full: how much help the AI gets. Default `off` = raw board, the benchmark (the results above are raw-board). The other modes are ASSISTED runs and are not comparable with raw-board scores (logs are marked "ASSISTED"): `sense` replaces the space-padded dot-grid with a compact sensor view (full unclipped grid on boards ≤ 200 cells such as 16×9, or a 7×7 local crop on larger boards, plus wall distances, relative food/tail offsets, and immediate neighbor facts) with zero pathfinder hints or move filtering; `prompt` adds lookahead reachability notes without filtering; `safe` filters 1-step wall/body collisions; `full` also filters dead-end pockets. `safe` and `full` also short-circuit forced 1-option turns in 0 ms and fall back to the path-finder on must-turn frames
 - --seed N: seed the random tie-breaks so a run can be repeated (the API's answers still vary)
-- --compact-grid / --no-compact-grid: send compact unpadded grid + coordinate header to cut token count ~45% (default on when `--guard` is not `off`; `--guard off` always sends the classic board)
+- --compact-grid / --no-compact-grid: send compact unpadded grid + coordinate header to cut token count ~45% (default on for `prompt`/`safe`/`full`; `--guard off` always sends the classic board and `--guard sense` always sends the sensor view)
 - --cot / --no-cot: on OpenRouter chat models, include a brief `"plan"` lookahead field before `"move"` in the JSON response (default on via `OPENROUTER_COT=1`)
 - --games N: number of games to play, then stop (default 0 = keep playing until Q is pressed in the game)
 - --key-file FILE: file holding the API key (default jev_key.txt in the directory the bot is started from)
@@ -57,10 +57,13 @@ snake.py (the game) has no command line options. Keys while playing:
 - --log FILE: log file to append to (default a new file in `--log-dir` named for the player, date, and time, for example `jev_20261107_190304.jsonl`)
 - --log-dir DIR: directory for logs and best game screens (default `Outputs/` at the repo root)
 - --no-log: don't keep a log (the best game screen is still saved)
+- --wallpaper: save the best finalized board as a full-bleed 16:9 (2560×1440) art-era monitor wallpaper (`_wallpaper.svg` + `_wallpaper.html` with live era switcher and 1-click PNG export)
+- --wallpaper-style impressionist | ukiyoe | sumie | bauhaus | rothko | artnouveau | pointillism | stainedglass | watercolor | vaporcalm: choose the default art era for wallpaper export (default `impressionist`)
+- --rerender FILE: re-render any saved `*_best.ans` board into a multi-era wallpaper without running a game or API call
 - --target PANE: play a game already running in tmux pane PANE instead of opening a new session
 - --version: show the bot's version and exit
 - -h, --help: show the options and exit
-- Environment variables (or `.env`): `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_COT`, `TYPESAFE_API_KEY`, `JEV_MODEL`, `SNAKE_PLAYER`, `SNAKE_GUARD`, `SNAKE_COMPACT_GRID`
+- Environment variables (or `.env`): `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_COT`, `TYPESAFE_API_KEY`, `JEV_MODEL`, `SNAKE_PLAYER`, `SNAKE_GUARD`, `SNAKE_COMPACT_GRID`, `SNAKE_COLS`, `SNAKE_ROWS`
 
 ### Code layout:
 The bot is one program built from small modules in `Source/snakebot/`, stacked in layers. A module may only use modules in lower layers (a test checks this). Start it with `python3 snake_bot.py` from the Source directory.
@@ -71,14 +74,14 @@ The bot is one program built from small modules in `Source/snakebot/`, stacked i
 | 1 | env, screen, pathfinding | .env and API key, reading the screen, path-finding |
 | 2 | guard, players/wire, players/models | which moves the AI sees, message formats, model names |
 | 3 | players/base, jev, openrouter, algorithm | the players |
-| 4-5 | players (factory), report, runlog | picks the player, best-game picture, the log |
+| 4-5 | players (factory), report, runlog | picks the player, best-game picture & art-era wallpapers, the log |
 | 6-8 | runner, launcher, cli | the main loop, opening tmux, the command line |
 
 To add a feature, put it in the lowest layer that makes sense. If the layer test fails, you reached up: move the shared piece down.
 
 ### Tests:
 - No network, tmux, or API key needed. From the Source directory:
-  - python3 -m unittest -v test_snake_bot (screen reading, tracker, path-finder, guard, .env loader, reply parsing, player errors)
+  - python3 -m unittest -v test_snake_bot (screen reading, sensor view, tracker, path-finder, guard, .env loader, reply parsing, player errors, wallpaper export)
   - python3 -m unittest -v test_architecture (the layer rule)
 
 ### Credit:
