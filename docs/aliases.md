@@ -17,6 +17,7 @@ source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
 | Command | Default behavior | Examples |
 |---|---|---|
 | `sn [N]` | Run `N` games (default `1`) using `.env` defaults + `--wallpaper` | `sn`, `sn 5`, `sn 3 --wallpaper-style ukiyoe` |
+| `snlive [N]` | Run `N` games with `--stream` (live scrolling feed of every call, options, probabilities, latency, forced 0 ms moves, and late/error events) + `--wallpaper` | `snlive`, `snlive 3 --guard sense`, `snlive --guard full` |
 | `sns [N]` | Perception-only sensor mode (`--guard sense`) + `--wallpaper` | `sns`, `sns 5` |
 | `snr [N]` | Fair raw-board benchmark (`--guard off`) | `snr`, `snr 10`, `snr 100 --seed 42` |
 | `snf [N]` | Assisted full-guard run (`--guard full`) + `--wallpaper` | `snf`, `snf 5` |

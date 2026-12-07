@@ -16,10 +16,13 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 - For comparison, the built-in path-finding player reached a score of 689 after more than 6 hours and was still going when stopped
 
 ### Reports / Documentation:
+- [Happy Path Setup Guide](HAPPY-PATH.md) (5-minute walkthrough to install, run Jev live, and browse/export wallpapers)
 - [A story of 2 100-game Python runs](docs/a-story-of-2-100-game-python-runs.md) (comparing the 2026-11-07 TypeSafe direct run with the 2026-11-17 OpenRouter rerun)
+- [Why Jev plays like a master Snake player now](docs/why-jev-is-now-a-master-snake-player-compared-to-before.md) (comparing raw-board, perception-only `sense`, and full-guard runs up to score 126 / 90.3% board fill)
 - [Project Aliases & Short Commands](docs/aliases.md) (quick reference for `sn`, `sns`, `snr`, `snart`, `sntest`, etc.)
 - A presentation that covers the project can be found below:
-- [Presentation Link](Presentations/Jev_Plays_Snake_V1_111226.pdf)
+- [Presentation Link (V1 — 11/12/26)](Presentations/Jev_Plays_Snake_V1_111226.pdf)
+- [Presentation Update (V2 — 12/07/26: "What Is the Secret?")](Presentations/Jev_Plays_Snake_V2_120726.html)
 - Example run recorded:
 - [Video](https://www.youtube.com/watch?v=d_FNSkt7MnM)
 
@@ -43,7 +46,7 @@ To avoid typing long commands (or `cd Source`), load [aliases.zsh](aliases.zsh):
 ```zsh
 source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
 ```
-Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). Add that `source` line to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`) to load them in every new terminal.
+Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `snlive`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). Add that `source` line to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`) to load them in every new terminal.
 
 ### Command Line Options:
 snake.py (the game) has no command line options. Keys while playing:
@@ -69,6 +72,7 @@ snake.py (the game) has no command line options. Keys while playing:
 - --wallpaper-style impressionist | ukiyoe | sumie | bauhaus | rothko | artnouveau | pointillism | stainedglass | watercolor | vaporcalm: choose the default art era for wallpaper export (default `impressionist`)
 - --rerender FILE: re-render any saved `*_best.ans` board into a multi-era wallpaper without running a game or API call
 - --gallery: build a lightweight HTML Outputs browser (`index.html` + cached `_gallery/*.svg` / `.svg.js`) in `--log-dir` to browse all runs across all 10 aesthetics with live tonal sliders, lightbox preview, and 1-click 2560×1440 PNG + SVG export (use `sng` to build and open in one step)
+- --stream: print a live scrolling feed of every call and AI response (options sent, chosen move, confidence/probabilities, latency, token count, forced 0 ms moves, late/error events) in the bot pane as moves happen (use `snlive` for 1-word launch)
 - --target PANE: play a game already running in tmux pane PANE instead of opening a new session
 - --version: show the bot's version and exit
 - -h, --help: show the options and exit
