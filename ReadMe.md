@@ -43,7 +43,7 @@ To avoid typing long commands (or `cd Source`), load [aliases.zsh](aliases.zsh):
 ```zsh
 source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
 ```
-Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). Add that `source` line to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`) to load them in every new terminal.
+Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). Add that `source` line to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`) to load them in every new terminal.
 
 ### Command Line Options:
 snake.py (the game) has no command line options. Keys while playing:
@@ -65,9 +65,10 @@ snake.py (the game) has no command line options. Keys while playing:
 - --log FILE: log file to append to (default a new file in `--log-dir` named for the player, date, and time, for example `jev_20261107_190304.jsonl`)
 - --log-dir DIR: directory for logs and best game screens (default `Outputs/` at the repo root)
 - --no-log: don't keep a log (the best game screen is still saved)
-- --wallpaper: save the best finalized board as a full-bleed 16:9 (2560×1440) art-era monitor wallpaper (`_wallpaper.svg` + `_wallpaper.html` with live era switcher and 1-click PNG export)
+- --wallpaper: save the best finalized board as a full-bleed 16:9 (2560×1440) art-era monitor wallpaper (`_wallpaper.svg` + `_wallpaper.html` with live era switcher, 5 tonal sliders, and 1-click PNG export with tonal adjustments baked in)
 - --wallpaper-style impressionist | ukiyoe | sumie | bauhaus | rothko | artnouveau | pointillism | stainedglass | watercolor | vaporcalm: choose the default art era for wallpaper export (default `impressionist`)
 - --rerender FILE: re-render any saved `*_best.ans` board into a multi-era wallpaper without running a game or API call
+- --gallery: build a lightweight HTML Outputs browser (`index.html` + cached `_gallery/*.svg` / `.svg.js`) in `--log-dir` to browse all runs across all 10 aesthetics with live tonal sliders, lightbox preview, and 1-click 2560×1440 PNG + SVG export (use `sng` to build and open in one step)
 - --target PANE: play a game already running in tmux pane PANE instead of opening a new session
 - --version: show the bot's version and exit
 - -h, --help: show the options and exit

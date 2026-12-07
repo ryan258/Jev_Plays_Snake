@@ -87,6 +87,14 @@ snart() {
   [[ -f "$html" ]] && open "$html"
 }
 
+# Build (or refresh) the lightweight HTML Outputs gallery and open it in the browser.
+# Usage: `sng` | `sng ukiyoe`
+sng() {
+  local style="${1:-impressionist}"
+  _snake_bot --gallery --wallpaper-style "$style" || return $?
+  open "$SNAKE_REPO/Outputs/index.html"
+}
+
 # Open the newest wallpaper (or newest best-game screen) in the browser.
 snopen() {
   [[ -n "${ZSH_VERSION:-}" ]] && setopt local_options null_glob
@@ -127,6 +135,7 @@ Jev Plays Snake — quick commands:
   sn40 [N]      Classic 40x20 raw-board benchmark
   sna [N]       Built-in algorithm player (no API) + wallpaper
   snplay        Play Snake manually
+  sng [era]     Build & open HTML gallery browser for Outputs/
   snart [era]   Re-render latest *_best.ans wallpaper & open it
   snopen        Open latest wallpaper / best screen in browser
   snout         List recent files in Outputs/

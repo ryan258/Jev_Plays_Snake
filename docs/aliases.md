@@ -23,6 +23,7 @@ source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
 | `sn40 [N]` | Classic `40×20` raw-board benchmark (`SNAKE_COLS=40 SNAKE_ROWS=20`, needs ≥ 90×33 terminal) | `sn40`, `sn40 10` |
 | `sna [N]` | Built-in path-finding algorithm (no API calls) + `--wallpaper` | `sna`, `sna --wallpaper-style sumie` |
 | `snplay` | Play Snake manually on the default `16×9` board | `snplay`, `SNAKE_COLS=24 SNAKE_ROWS=12 snplay` |
+| `sng [era]` | Build/refresh the lightweight HTML Outputs gallery (`Outputs/index.html`) and open it to browse all runs across all 10 aesthetics, adjust tones, and export 2560×1440 PNG/SVG | `sng`, `sng ukiyoe` |
 | `snart [era]` | Re-render the latest `Outputs/*_best.ans` into a multi-era wallpaper and open it in the browser | `snart`, `snart rothko`, `snart Outputs/run_best.ans ukiyoe` |
 | `snopen` | Open the newest wallpaper (`*_wallpaper.html`) or best-game screen (`*_best.html`) in the browser | `snopen` |
 | `snout` | List the 15 newest files in `Outputs/` | `snout` |
@@ -35,5 +36,6 @@ source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
 ## Notes & Tips
 
 - **Extra flags pass straight through.** For any bot command (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`), any flags after the optional game count are forwarded to `snake_bot.py` (e.g., `sn 3 --model typesafe/jev-1.14 --seed 7`).
-- **Art eras for `snart` / `--wallpaper-style`:** `impressionist` (default), `ukiyoe`, `sumie`, `bauhaus`, `rothko`, `artnouveau`, `pointillism`, `stainedglass`, `watercolor`, `vaporcalm`. The opened `*_wallpaper.html` also includes a live switcher for all 10 eras and a 1-click 2560×1440 PNG download button.
+- **Art eras for `sng` / `snart` / `--wallpaper-style`:** `impressionist` (default), `ukiyoe`, `sumie`, `bauhaus`, `rothko`, `artnouveau`, `pointillism`, `stainedglass`, `watercolor`, `vaporcalm`.
+- **Tonal sliders & PNG export:** both the Outputs gallery (`sng`) and individual wallpaper pages (`*_wallpaper.html`) include 5 live tonal sliders (**Brightness**, **Contrast**, **Saturation**, **Warmth**, **Hue**) plus a **Reset** button; clicking **Download PNG (2560×1440)** bakes your active tonal adjustments into the exported image. In the gallery lightbox, use `←`/`→` to step through runs, `1`–`9`/`0` to switch aesthetics, and `Esc` to close.
 - **Closing a finished run:** press `Q`, `Esc`, or `Enter` in the bot pane (or `Q` in the game pane) to close both panes cleanly. If a session ever stays around, run `snkill`.
