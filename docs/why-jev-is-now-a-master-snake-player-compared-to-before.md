@@ -1,4 +1,4 @@
-# Why Jev Plays Like a Master Snake Player Now (Compared to Before)
+# How Jev Went From Score 6 to 126 on the Same Model
 
 Between our November 17 rerun and our December 7 runs, the **exact same model** (`typesafe/jev-1.13-20260917` via OpenRouter) went from averaging **6.59** (dying almost immediately in 95% of games) to filling **90.3% of the board** in a single **score-126, 4,967-move** game lasting nearly 25 minutes for **\$0.0588**.
 
@@ -14,8 +14,8 @@ All numbers below were computed directly from the `.jsonl` logs in `Game Logs/` 
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | **Baseline (Theirs)** | `Game Logs/jev_20261107_190304_part*.jsonl` | 40×20 (800) | Raw (`off`) | 100 | 9.28 | 27 | 3.9% | 20,518 | 0 | \$1.10 |
 | **Baseline (Ours)** | `Outputs/openrouter_20261117_094608.jsonl` | 20×20 (400) | Raw (`off`) | 100 | 6.59 | 16 | 5.0% | 10,710 | 0 | \$0.40 |
-| **Perception only** | `Outputs/openrouter_20261207_104454.jsonl` + `105506.jsonl` | 16×9 (144) | `sense` | 6 | **16.83** | **23** | **18.8%** | 1,005 | 0 | \$0.029 |
-| **Full hybrid guard** | `Outputs/openrouter_20261207_121530.jsonl` | 16×9 (144) | `full` | 1 | **126.0** | **126** | **90.3%** | 2,132 | 2,835 | \$0.059 |
+| **Perception only** | `Game Logs/openrouter_20261207_104454.jsonl` + `105506.jsonl` | 16×9 (144) | `sense` | 6 | **16.83** | **23** | **18.8%** | 1,005 | 0 | \$0.029 |
+| **Full hybrid guard** | `Game Logs/openrouter_20261207_121530.jsonl` | 16×9 (144) | `full` | 1 | **126.0** | **126** | **90.3%** | 2,132 | 2,835 | \$0.059 |
 
 > **Important distinction:** `--guard off` is the unassisted raw-board benchmark. `--guard sense` and `--guard full` are marked `"assisted": true` in every log and are not comparable 1-to-1 with raw-board scores. The point of comparing all three is to isolate *why* Jev used to fail—and how much comes from **perception** vs. **safety filtering**.
 
@@ -58,7 +58,7 @@ All `--guard sense` changed was the board representation (`Screen.sensor_text()`
 
 ## 3. Leap 2 (`--guard full`): Pairing System 1 Intuition with Deterministic Topology
 
-In `Outputs/openrouter_20261207_121530.jsonl`, we ran the same `typesafe/jev-1.13` model on the same 16×9 board with `--guard full`:
+In `Game Logs/openrouter_20261207_121530.jsonl`, we ran the same `typesafe/jev-1.13` model on the same 16×9 board with `--guard full`:
 
 - **Score: 126** (final snake length **130 out of 144 cells — 90.3% board fill**).
 - **Duration: 4,967 moves** (~24 minutes 50 seconds at 0.3 s/move).

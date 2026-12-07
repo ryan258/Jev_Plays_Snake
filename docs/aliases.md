@@ -2,12 +2,12 @@
 
 Short shell commands for running **Jev Plays Snake** from any directory without typing `cd Source` or long flag lists.
 
-Defined in [aliases.zsh](../aliases.zsh) and auto-loaded from `$ZDOTDIR/aliases.zsh` (`~/dotfiles/zsh/aliases.zsh`).
+Defined in [aliases.zsh](../aliases.zsh). To load them in every new terminal, add a `source` line with your own path to your shell config (e.g. `~/.zshrc`).
 
-To load manually in an already-open shell:
+To load manually in an already-open shell, from the repo folder:
 
 ```zsh
-source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
+source ./aliases.zsh
 ```
 
 ---

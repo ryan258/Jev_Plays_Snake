@@ -1,6 +1,6 @@
 # Project aliases and short commands for Jev Plays Snake.
-# Load for the current shell:
-#   source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
+# Load for the current shell (from the repo folder):
+#   source ./aliases.zsh
 # Or add that line to ~/.zshrc (or $ZDOTDIR/aliases.zsh) to load automatically.
 
 if [[ -n "${ZSH_VERSION:-}" ]]; then

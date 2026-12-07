@@ -1,12 +1,19 @@
 # Jev Plays Snake
 Docs 11-08-26 V1 (For questions or comments:  Stephen Witty switty@level500.com)  
+V2 updates 12-07-26 by Ryan Johnson ([ryanleej.com](https://ryanleej.com)): OpenRouter support, the `--guard` modes, the sensor view, art-era wallpapers, and short commands  
 
 ### Project Overview:
 This project tests how well TypeSafe's Jev decision model can play the classic game of Snake in real time. The project has two parts: a terminal Snake game, and a bot that plays the game from the outside. The bot never touches the game's code or memory. It only does what a person could do: it reads the screen through tmux and presses the arrow keys. On every move the bot turns the screen into a plain text grid and sends it to Jev, along with the rules and the three legal moves (never the reversal). By default Jev sees only the raw board, with no hints from the code, and picks a move (the optional `--guard` modes add hints and are "assisted" runs; see Command Line Options). The snake moves every 0.3 seconds, so any answer that arrives too late is dropped and the snake keeps going straight. Every move is logged (the board, Jev's answer, its confidence and response time, and the cost), and the screen of the best game is saved at the end of each run. A built-in path-finding player is also included, for comparison with a non-AI player. The software was written by Claude Code.
 
 <img src="Pics/Best Game.png" width="500">
 
-### Results (100 game run):
+### V2 Results (12-07-26, same Jev model):
+- **Best score 126**, filling 90.3% of the 16 × 9 board in one 4,967-move game (about 25 minutes, total cost $0.06)
+- This used `--guard full`, an ASSISTED mode: the code blocks unsafe moves, and 57% of moves were forced moves made by the code, not Jev
+- With `--guard sense` (better board view only, no move filtering), Jev averaged 16.8 over 6 games, best 23
+- Full breakdown: [How Jev went from score 6 to 126](docs/why-jev-is-now-a-master-snake-player-compared-to-before.md)
+
+### V1 Results (100 game run, raw board, no help):
 - Average score 9.3, best 27 (score = food eaten)
 - Median Jev response time 125 ms, 99% of answers under 266 ms
 - 1.3% of answers arrived too late to use
@@ -18,7 +25,7 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 ### Reports / Documentation:
 - [Happy Path Setup Guide](HAPPY-PATH.md) (5-minute walkthrough to install, run Jev live, and browse/export wallpapers)
 - [A story of 2 100-game Python runs](docs/a-story-of-2-100-game-python-runs.md) (comparing the 2026-11-07 TypeSafe direct run with the 2026-11-17 OpenRouter rerun)
-- [Why Jev plays like a master Snake player now](docs/why-jev-is-now-a-master-snake-player-compared-to-before.md) (comparing raw-board, perception-only `sense`, and full-guard runs up to score 126 / 90.3% board fill)
+- [How Jev went from score 6 to 126 on the same model](docs/why-jev-is-now-a-master-snake-player-compared-to-before.md) (comparing raw-board, perception-only `sense`, and full-guard runs up to score 126 / 90.3% board fill)
 - [Project Aliases & Short Commands](docs/aliases.md) (quick reference for `sn`, `sns`, `snr`, `snart`, `sntest`, etc.)
 - A presentation that covers the project can be found below:
 - [Presentation Link (V1 — 11/12/26)](Presentations/Jev_Plays_Snake_V1_111226.pdf)
@@ -44,9 +51,9 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 ### Shortcuts / Project Aliases:
 To avoid typing long commands (or `cd Source`), load [aliases.zsh](aliases.zsh):
 ```zsh
-source /Users/ryanjohnson/Projects/Jev_Plays_Snake/aliases.zsh
+source ./aliases.zsh   # run from the repo folder
 ```
-Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `snlive`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). Add that `source` line to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`) to load them in every new terminal.
+Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `snlive`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). To load them in every new terminal, add `source /path/to/Jev_Plays_Snake/aliases.zsh` (with your own path) to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`).
 
 ### Command Line Options:
 snake.py (the game) has no command line options. Keys while playing:
