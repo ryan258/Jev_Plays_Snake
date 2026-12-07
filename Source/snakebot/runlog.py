@@ -227,6 +227,9 @@ class TextLog:
         if r.get("best_screen_html"):
             self.out(f"Best game's screen: {r['best_screen_html']}")
             self.out(f"                    {r['best_screen_ans']}")
+        if r.get("best_wallpaper_svg"):
+            self.out(f"Prize wallpaper:    {r['best_wallpaper_svg']}")
+            self.out(f"                    {r['best_wallpaper_html']}")
         self.out(RULE + "\n")
 
 
@@ -253,17 +256,20 @@ MOVES_OFFERED = {
     "full": "safe & non-trapping moves only (0 ms short-circuit when only 1 safe move exists)",
     "safe": "1-step safe moves only (0 ms short-circuit when only 1 safe move exists)",
     "prompt": "all three non-reversal moves with lookahead descriptions",
+    "sense": "all three non-reversal moves with local sensor view (no pathfinder hints or move filtering)",
     "off": "the three legal moves (never the reversal), shuffled each move",
 }
 
 
 def session_settings(args):
     """Everything that shapes this run. It becomes the first record in the log."""
+    effective_compact = args.compact_grid and args.guard not in ("off", "sense")
     bot = {
         "player": args.player,
         "guard": args.guard,
         "assisted": args.player != "algorithm" and args.guard != "off",
-        "compact_grid": args.compact_grid and args.guard != "off",  # what is REALLY sent
+        "compact_grid": effective_compact,  # what is REALLY sent
+        "representation": "sensor" if args.guard == "sense" else ("compact" if effective_compact else "classic"),
         "seed": args.seed,
         "games_requested": args.games or "no limit",
         "frame_poll_seconds": POLL_NEW_FRAME,

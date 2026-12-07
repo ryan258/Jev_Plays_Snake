@@ -13,13 +13,16 @@ from .config import (
     DEFAULT_KEY_FILE,
     DEFAULT_LOG_DIR,
     DEFAULT_OPENROUTER_MODEL,
+    DEFAULT_WALLPAPER_STYLE,
     GUARDS,
     VERSION,
+    WALLPAPER_STYLES,
 )
 from .env import key_env_var, load_api_key, load_dotenv
 from .launcher import key_handoff_file, launch
 from .players import make_player
 from .players.base import JevStop
+from .report import rerender_wallpaper
 from .runlog import Log, session_settings
 from .runner import play
 
@@ -54,7 +57,8 @@ def build_parser():
                    help="path to a .env file (default: searches ./.env, Source/.env, ../.env)")
     p.add_argument("--guard", choices=GUARDS, default=None,
                    help="off = raw board, the fair test (default: SNAKE_GUARD in .env, else 'off'); "
-                        "safe/prompt/full give the model hints (assisted runs)")
+                        "sense = local sensor view (no pathfinder hints/filtering); "
+                        "prompt/safe/full add lookahead hints or safety filtering (assisted runs)")
     p.add_argument("--seed", type=int, default=None, help="seed the random tie-breaks, so a run can be repeated")
     p.add_argument("--compact-grid", dest="compact_grid", action="store_true", default=None,
                    help="send a compact board to cut token use (default: on)")
@@ -77,6 +81,12 @@ def build_parser():
     p.add_argument("--log", help="log file to append to (default: a new file in the log directory)")
     p.add_argument("--log-dir", default=str(DEFAULT_LOG_DIR),
                    help=f"where logs and best-game screens go (default: {DEFAULT_LOG_DIR})")
+    p.add_argument("--wallpaper", action="store_true",
+                   help="save the best finalized board as a 16:9 art-era monitor wallpaper (.svg + multi-era PNG-export .html)")
+    p.add_argument("--wallpaper-style", choices=WALLPAPER_STYLES, default=DEFAULT_WALLPAPER_STYLE,
+                   help=f"art era for wallpaper export (default: {DEFAULT_WALLPAPER_STYLE})")
+    p.add_argument("--rerender", metavar="FILE",
+                   help="re-render a saved *_best.ans board into a multi-era wallpaper and exit (no game/API needed)")
     p.add_argument("--version", action="version", version=f"snake_bot.py {VERSION}")
     p.add_argument("--no-log", action="store_true", help="don't keep a log")
     return p
@@ -84,6 +94,13 @@ def build_parser():
 
 def main():
     args = build_parser().parse_args()
+    if args.rerender:
+        try:
+            svg_path, html_path = rerender_wallpaper(args.rerender, style=args.wallpaper_style)
+        except (OSError, ValueError) as e:
+            sys.exit(f"Could not re-render {args.rerender}: {e}")
+        print(f"Wallpaper ({args.wallpaper_style}) saved to:\n  {svg_path}\n  {html_path}")
+        return
     loaded_env = load_dotenv(args.env_file)
     apply_env_defaults(args)
 
@@ -117,6 +134,8 @@ def main():
             extra.append("--no-log")
         elif args.log:
             extra += ["--log", str(Path(args.log).resolve())]
+        if args.wallpaper:
+            extra += ["--wallpaper", "--wallpaper-style", args.wallpaper_style]
         launch(extra)
         return
 
@@ -138,7 +157,8 @@ def main():
     player = make_player(args)
     try:
         play(args.target, args.games, args.hold, player=player, log=log,
-             settings=session_settings(args), shot_base=shot_base)
+             settings=session_settings(args), shot_base=shot_base,
+             wallpaper=args.wallpaper, wallpaper_style=args.wallpaper_style)
     except KeyboardInterrupt:
         print()
     except JevStop as e:

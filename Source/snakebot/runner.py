@@ -1,14 +1,28 @@
 """The main loop: watch the screen, ask the player for a move, press the key, keep score."""
 
+import os
+import select
 import shutil
 import statistics
+import sys
+import termios
 import time
+import tty
 
-from .config import FAST_PATH_MARGIN, KEY_MARGIN, POLL_NEW_FRAME, REDRAW_RETRY, SPEEDUP, START_DELAY, VERSION
+from .config import (
+    DEFAULT_WALLPAPER_STYLE,
+    FAST_PATH_MARGIN,
+    KEY_MARGIN,
+    POLL_NEW_FRAME,
+    REDRAW_RETRY,
+    SPEEDUP,
+    START_DELAY,
+    VERSION,
+)
 from .geometry import KEY_NAMES
 from .players.base import BaseAIPlayer, JevStop
 from .prompts import JEV_INSTRUCTIONS
-from .report import save_best_screen
+from .report import save_best_screen, save_wallpaper
 from .screen import read_screen
 from .tmuxio import capture, press
 
@@ -78,7 +92,32 @@ def end_game(log, s, text, sent_key, game, total, games, best_shot, frame_times)
     return cause, best_shot
 
 
-def play(target, max_games, hold, player, log, settings, shot_base):
+def wait_for_quit(target):
+    """Wait until the game closes, or let Q / Esc / Enter in the bot pane close both panes."""
+    fd = old = None
+    if sys.stdin.isatty():
+        try:
+            fd = sys.stdin.fileno()
+            old = termios.tcgetattr(fd)
+            tty.setcbreak(fd)
+        except (OSError, termios.error):
+            fd = old = None
+    try:
+        while capture(target) is not None:
+            if fd is not None:
+                if select.select([fd], [], [], 0.25)[0]:
+                    if os.read(fd, 1) in (b"q", b"Q", b"\x1b", b"\r", b"\n"):
+                        press(target, "q")
+                        return
+            else:
+                time.sleep(0.25)
+    finally:
+        if fd is not None and old is not None:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def play(target, max_games, hold, player, log, settings, shot_base,
+         wallpaper=False, wallpaper_style=DEFAULT_WALLPAPER_STYLE):
     """Watch the game and play it until max_games are done (0 = no limit) or the game closes.
 
     The loop does this over and over:
@@ -96,7 +135,7 @@ def play(target, max_games, hold, player, log, settings, shot_base):
     last_frame = None
     sent_key = None  # (board fingerprint, direction) of the last key pressed, so we can check it worked
     status = ""
-    best_shot = shot_paths = stop_reason = None
+    best_shot = shot_paths = wallpaper_paths = stop_reason = None
 
     def show(msg):
         """Print a one-line status that rewrites itself in place."""
@@ -228,6 +267,11 @@ def play(target, max_games, hold, player, log, settings, shot_base):
                 shot_paths = save_best_screen(shot_base, best_shot, player_label)
             except OSError as e:
                 print(f"\nCould not save the best game's screen: {e}")
+            if wallpaper:
+                try:
+                    wallpaper_paths = save_wallpaper(shot_base, best_shot, player_label, style=wallpaper_style)
+                except OSError as e:
+                    print(f"\nCould not save the wallpaper: {e}")
         log.write("session_end", games=games,
                   average_score=round(total_score / games, 2) if games else None,
                   best_score=best, api_errors=total.errors, late_answers=total.late,
@@ -237,16 +281,21 @@ def play(target, max_games, hold, player, log, settings, shot_base):
                   best_game=best_shot["game"] if best_shot else None,
                   best_screen_html=str(shot_paths[0]) if shot_paths else None,
                   best_screen_ans=str(shot_paths[1]) if shot_paths else None,
+                  best_wallpaper_svg=str(wallpaper_paths[0]) if wallpaper_paths else None,
+                  best_wallpaper_html=str(wallpaper_paths[1]) if wallpaper_paths else None,
                   stopped_early=stop_reason)
         if shot_paths and not finished:
             print(f"\nBest game's screen saved to {shot_paths[0]}")
+        if wallpaper_paths and not finished:
+            print(f"Impressionist wallpaper saved to {wallpaper_paths[0]} (PNG export: {wallpaper_paths[1]})")
 
     if finished:
         money = f", total cost ${total.cost:.4f}, API errors {total.errors}" if is_jev else ""
         print(f"\nFinished {games} game(s): average score {total_score / games:.1f}, best {best}{money}.")
         if shot_paths:
             print(f"Best game (game {best_shot['game']}) screen saved to:\n  {shot_paths[0]}\n  {shot_paths[1]}")
+        if wallpaper_paths:
+            print(f"Impressionist prize wallpaper saved to:\n  {wallpaper_paths[0]}\n  {wallpaper_paths[1]}")
         if hold:
-            print("Press Q in the game to close.")
-            while capture(target) is not None:  # wait here until the game is closed
-                time.sleep(0.5)
+            print("Press Q (or Enter) to close.")
+            wait_for_quit(target)

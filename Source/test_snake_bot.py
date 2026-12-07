@@ -15,6 +15,7 @@ from snakebot import geometry as geo
 from snakebot import guard as guard_mod
 from snakebot import launcher
 from snakebot import pathfinding as pf
+from snakebot import report
 from snakebot import screen as scr
 from snakebot.players import jev as jevmod
 from snakebot.players import wire
@@ -89,6 +90,26 @@ class ReadScreenTests(unittest.TestCase):
         self.assertEqual(s.cell_ahead(geo.RIGHT), "body")
         self.assertEqual(s.cell_ahead(geo.DOWN), "safe")
 
+    def test_sensor_text_uses_full_board_on_small_grids_and_crop_on_large(self):
+        small = scr.read_screen(render(6, 6, [(0, 0), (1, 0), (2, 0), (3, 0)], food=(5, 5)))
+        small_text = small.sensor_text()
+        self.assertIn("Board=6x6", small_text)
+        self.assertIn("Full 6x6", small_text)
+        self.assertIn("FoodDelta=(+5,+5) FoodDist=10", small_text)
+        grid = small_text.splitlines()[-6:]
+        self.assertEqual(grid[0], "HNBT..")
+        self.assertEqual(grid[5], ".....F")  # far corner is never clipped
+
+        large = scr.read_screen(render(20, 14, [(5, 0), (4, 0), (3, 0), (2, 0)], food=(9, 4)))
+        large_text = large.sensor_text(radius=2)
+        self.assertIn("Board=20x14", large_text)
+        self.assertIn("Walls(U=0,D=13,L=5,R=14)", large_text)
+        self.assertIn("Local 5x5", large_text)
+        crop = large_text.splitlines()[-5:]
+        self.assertEqual(crop[0], "#####")  # above top wall
+        self.assertEqual(crop[2][2], "H")    # head centered
+        self.assertEqual(crop[2][1], "N")    # neck directly left of head
+
 
 class TrackerTests(unittest.TestCase):
     def test_rebuild_orders_a_bent_snake_from_the_head(self):
@@ -143,10 +164,25 @@ class GuardTests(unittest.TestCase):
         opts, descriptions, _fallback = guard_mod.analyze_candidates(self.s, pf.Tracker(), 0, guard="prompt")
         self.assertEqual(set(opts), {"Up", "Down", "Right"})
         self.assertIn("DANGER", descriptions["Up"])
+        for desc in descriptions.values():
+            self.assertNotIn("[verifier preferred]", desc)
+
+    def test_sense_offers_every_move_with_local_sensors_and_skips_verifier(self):
+        with mock.patch.object(guard_mod, "plan", side_effect=AssertionError("verifier ran")):
+            opts, descriptions, fallback = guard_mod.analyze_candidates(self.s, pf.Tracker(), 0, guard="sense")
+        self.assertEqual(set(opts), {"Up", "Down", "Right"})
+        self.assertEqual(fallback, geo.RIGHT)
+        self.assertIn("wall (crash)", descriptions["Up"])
+        self.assertIn("closer to food", descriptions["Right"])
+        self.assertIn("closer to food", descriptions["Down"])
 
     def test_safe_and_full_drop_the_wall_move(self):
         self.assertEqual(self.options("safe"), {"Down", "Right"})
         self.assertEqual(self.options("full"), {"Down", "Right"})
+        for g in ("safe", "full"):
+            _, descriptions, _ = guard_mod.analyze_candidates(self.s, pf.Tracker(), 0, guard=g)
+            for desc in descriptions.values():
+                self.assertNotIn("[verifier preferred]", desc)
 
 
 class DotenvTests(unittest.TestCase):
@@ -245,6 +281,16 @@ class PlayerFlowTests(unittest.TestCase):
         self.assertEqual(p.errors_in_a_row, 0)
         self.assertEqual(info["input_tokens"], 50)
 
+    def test_sense_mode_sends_sensor_text_and_does_not_short_circuit(self):
+        p = self.make(guard="sense")
+        reply = {"answers": {"move": {"choice": "Right", "confidence": 0.8}},
+                 "usage": {"input_tokens": 75}, "model": "jev-test"}
+        with mock.patch.object(p, "post", return_value=(200, reply)):
+            d, info = p.choose(self.frame())
+        self.assertEqual(d, geo.RIGHT)
+        self.assertIn("Full 12x6", info["board"])
+        self.assertFalse(info.get("forced", False))
+
     def test_ten_failures_in_a_row_stop_the_run(self):
         p = self.make()
         with mock.patch.object(p, "post", return_value=(500, {"detail": "boom"})):
@@ -277,6 +323,36 @@ class LauncherTests(unittest.TestCase):
         for cols, rows in ((74, 8), (cfg.MIN_TERMINAL_COLS - 1, 60), (200, cfg.MIN_TERMINAL_ROWS - 1)):
             message = launcher.size_problem(cols, rows)
             self.assertIn(f"{cols} x {rows}", message)
+
+
+class WallpaperTests(unittest.TestCase):
+    def test_save_wallpaper_writes_all_art_eras_and_png_export_html(self):
+        shot = {
+            "text": render(6, 6, [(3, 3), (2, 3), (1, 3), (0, 3)], food=(5, 1), score=12, extra="YOU WIN"),
+            "game": 1, "games": 3, "score": 12, "cause": "won", "moves": 42, "time": "2026-12-07 10:30:00",
+        }
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d) / "demo"
+            svg_path, html_path = report.save_wallpaper(base, shot, "OpenRouter", style="ukiyoe")
+            self.assertTrue(svg_path.exists())
+            self.assertTrue(html_path.exists())
+            svg = svg_path.read_text()
+            self.assertIn('viewBox="0 0 2560 1440"', svg)
+            self.assertIn('filter="url(#woodgrain)"', svg)
+            self.assertNotIn("<text", svg)
+            viewer = html_path.read_text()
+            self.assertIn("Download PNG (2560&times;1440)", viewer)
+            for era in cfg.WALLPAPER_STYLES:
+                self.assertIn(f'id="tpl-{era}"', viewer)
+
+    def test_rerender_wallpaper_reads_saved_ans_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            ans = Path(d) / "run_best.ans"
+            ans.write_text(render(16, 9, [(8, 4), (7, 4), (6, 4), (5, 4)], food=(12, 2), score=5))
+            svg_path, html_path = report.rerender_wallpaper(ans, style="rothko")
+            self.assertEqual(svg_path.name, "run_wallpaper.svg")
+            self.assertTrue(html_path.exists())
+            self.assertIn('filter="url(#velvet)"', svg_path.read_text())
 
 
 if __name__ == "__main__":
