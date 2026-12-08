@@ -39,13 +39,13 @@ This project tests how well TypeSafe's Jev decision model can play the classic g
 - No extra Python packages are needed, only Python's standard library
 - tmux is required: sudo apt install tmux
 - Provide an API key via `.env` (copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY`), environment variables, or `jev_key.txt` in the directory the bot is started from
-- The default board is 16 × 9 (16:9 widescreen, requiring at least a 50 × 22 terminal). Set `SNAKE_COLS` and `SNAKE_ROWS` to change it (for example, `SNAKE_COLS=40 SNAKE_ROWS=20` for the original 40 × 20 benchmark board, which needs at least a 90 × 33 terminal)
+- The default board is 16 × 9 (16:9 widescreen, requiring at least a 50 × 22 terminal). Pass `--demo` for a fast 5 × 5 presentation grid (minimum 40 × 16 terminal), `--grid WxH` for any custom size ≥ 5 × 5, or set `SNAKE_COLS` and `SNAKE_ROWS` (for example, `SNAKE_COLS=40 SNAKE_ROWS=20` for the original 40 × 20 benchmark board, which needs at least a 90 × 33 terminal)
 - Run the commands below from the `Source/` directory that holds `snake.py` and `snake_bot.py`
 - Play the game yourself: `python3 snake.py` (arrow keys steer, P pauses, Q quits)
 - Watch Jev play one game: `python3 snake_bot.py --games 1`
 - Watch the built-in path-finding player instead (no API calls): `python3 snake_bot.py --player algorithm --games 1` (one game can run for hours)
 - Press Q in the game to stop early; once a run finishes, press Q, Esc, or Enter in the bot pane (or Q in the game) to close both panes
-- Each run writes a log (.jsonl, plus a readable .txt) and the best game's screen (.html and .ans) to the `Outputs/` directory (configurable with `--log-dir`), plus optional art-era wallpapers (`_wallpaper.svg` and `_wallpaper.html`) when `--wallpaper` is enabled
+- Each run writes a log (.jsonl, plus a readable .txt) and the best game's screen (.html and .ans — including a snapshot if stopped mid-game) to the `Outputs/` directory (configurable with `--log-dir`), automatically updates `Outputs/index.html`, and writes optional art-era wallpapers (`_wallpaper.svg` and `_wallpaper.html`) when `--wallpaper` is enabled
 - The bot stops with a message if the TypeSafe or OpenRouter account runs out of credits, the API key is rejected, or 10 calls in a row fail
 
 ### Shortcuts / Project Aliases:
@@ -53,10 +53,10 @@ To avoid typing long commands (or `cd Source`), load [aliases.zsh](aliases.zsh):
 ```zsh
 source ./aliases.zsh   # run from the repo folder
 ```
-Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `snlive`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). To load them in every new terminal, add `source /path/to/Jev_Plays_Snake/aliases.zsh` (with your own path) to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`).
+Run `snh` anytime to print the short command list, or see [docs/aliases.md](docs/aliases.md) for the full reference (`sn`, `snlive`, `sndemo`, `sns`, `snr`, `snf`, `sn40`, `sna`, `snplay`, `sng`, `snserve`, `snart`, `snopen`, `snout`, `snkill`, `sntest`). To load them in every new terminal, add `source /path/to/Jev_Plays_Snake/aliases.zsh` (with your own path) to your shell config (e.g. `$ZDOTDIR/aliases.zsh` or `~/.zshrc`).
 
 ### Command Line Options:
-snake.py (the game) has no command line options. Keys while playing:
+snake.py (the game) accepts `--demo` (5×5 presentation grid) and `--grid WxH` (custom board size ≥ 5×5). Keys while playing:
 - Arrow keys: steer
 - P or Space: pause / resume
 - R, Space, or Enter: play again after a game ends
@@ -70,15 +70,19 @@ snake.py (the game) has no command line options. Keys while playing:
 - --compact-grid / --no-compact-grid: send compact unpadded grid + coordinate header to cut token count ~45% (default on for `prompt`/`safe`/`full`; `--guard off` always sends the classic board and `--guard sense` always sends the sensor view)
 - --cot / --no-cot: on OpenRouter chat models, include a brief `"plan"` lookahead field before `"move"` in the JSON response (default on via `OPENROUTER_COT=1`)
 - --games N: number of games to play, then stop (default 0 = keep playing until Q is pressed in the game)
+- --demo: 5×5 demo/presentation grid mode (shortcut for `--grid 5x5`)
+- --grid WxH: custom board size as `WxH` (minimum `5x5`, default `16x9`, classic `40x20`)
 - --key-file FILE: file holding the API key (default jev_key.txt in the directory the bot is started from)
 - --model NAME: AI model to request (default `OPENROUTER_MODEL` or `JEV_MODEL` from `.env`, e.g. `google/gemini-2.5-flash-lite` or `jev-latest`)
 - --log FILE: log file to append to (default a new file in `--log-dir` named for the player, date, and time, for example `jev_20261107_190304.jsonl`)
 - --log-dir DIR: directory for logs and best game screens (default `Outputs/` at the repo root)
 - --no-log: don't keep a log (the best game screen is still saved)
 - --wallpaper: save the best finalized board as a full-bleed 16:9 (2560×1440) art-era monitor wallpaper (`_wallpaper.svg` + `_wallpaper.html` with live era switcher, 5 tonal sliders, and 1-click PNG export with tonal adjustments baked in)
-- --wallpaper-style impressionist | ukiyoe | sumie | bauhaus | rothko | artnouveau | pointillism | stainedglass | watercolor | vaporcalm: choose the default art era for wallpaper export (default `impressionist`)
+- --wallpaper-style STYLE: choose the default art era for wallpaper export (default `impressionist`; 20 styles: `impressionist`, `ukiyoe`, `sumie`, `bauhaus`, `rothko`, `artnouveau`, `pointillism`, `stainedglass`, `watercolor`, `vaporcalm`, `karesansui`, `kintsugi`, `shibori`, `celadon`, `bamboo`, `koipond`, `shoji`, `terrazzo`, `aurora`, `wabisabi`)
 - --rerender FILE: re-render any saved `*_best.ans` board into a multi-era wallpaper without running a game or API call
-- --gallery: build a lightweight HTML Outputs browser (`index.html` + cached `_gallery/*.svg` / `.svg.js`) in `--log-dir` to browse all runs across all 10 aesthetics with live tonal sliders, lightbox preview, and 1-click 2560×1440 PNG + SVG export (use `sng` to build and open in one step)
+- --gallery: build a lightweight HTML Outputs browser (`index.html` + cached `_gallery/*.svg` / `.svg.js`) in `--log-dir` to browse all runs across all 20 aesthetics with full keyboard navigation (`?` for shortcuts), starring & Favorites filter, live tonal sliders, lightbox preview, delete/cleanup workflows, and 1-click 2560×1440 PNG + SVG export (runs also auto-refresh `Outputs/index.html` when they finish; use `sng` to open)
+- --serve [--port PORT]: build and serve the Outputs gallery on `127.0.0.1` so starring syncs to disk (`_gallery/stars.json`) and Delete / Clean up unstarred remove files directly from the browser (use `snserve`)
+- --delete STEM [STEM ...]: delete all saved logs, screens, wallpapers, and gallery cache files for the given run stem(s) in `--log-dir`, then rebuild `index.html` and exit
 - --stream: print a live scrolling feed of every call and AI response (options sent, chosen move, confidence/probabilities, latency, token count, forced 0 ms moves, late/error events) in the bot pane as moves happen (use `snlive` for 1-word launch)
 - --target PANE: play a game already running in tmux pane PANE instead of opening a new session
 - --version: show the bot's version and exit

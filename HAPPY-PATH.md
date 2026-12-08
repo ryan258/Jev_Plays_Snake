@@ -17,7 +17,7 @@ Only **Python 3** (standard library only — **no `pip install`**) and **`tmux`*
   sudo apt update && sudo apt install -y python3 tmux
   ```
 
-> **Terminal size:** The default `16×9` widescreen board needs at least **50 columns × 22 rows**. (If you run the classic `40×20` benchmark board, make your terminal at least **90 × 33**.)
+> **Terminal size:** The default `16×9` widescreen board needs at least **50 columns × 22 rows** (`--demo` 5×5 presentation mode needs only **40 × 16**; classic `40×20` needs **90 × 33**).
 
 ---
 
@@ -95,6 +95,7 @@ When the game finishes, press **`Q`**, **`Esc`**, or **`Enter`** in the bot pane
 | `sns 3` | `--guard sense` | **Perception-only** (tokenizer-friendly coordinates + local sensors; zero filtering, zero pathfinder) |
 | `snf 1` | `--guard full` | **Full hybrid guard** (1-step safety + tail-reachability dead-end filter + 0 ms forced corridors) |
 | `sn40 1` | `40×20` raw | Original V1 `40×20` benchmark board (`SNAKE_COLS=40 SNAKE_ROWS=20`) |
+| `sndemo 1` | `5×5` demo | Fast `5×5` presentation/demo grid (`--demo`, works in compact windows) |
 
 Add `--stream` to any of them (e.g., `sns 3 --stream` or `snf 1 --stream`) to watch the live call/response ticker.
 
@@ -102,19 +103,20 @@ Add `--stream` to any of them (e.g., `sns 3 --stream` or `snf 1 --stream`) to wa
 
 ## 4. Browse Outputs, Tune Tones & Export 2560×1440 Wallpapers
 
-Every run saves logs (`.jsonl` + readable `.txt`) and the best game's final screen (`_best.html` + `_best.ans`) in `Outputs/`.
+Every run saves logs (`.jsonl` + readable `.txt`), the best game's final screen (`_best.html` + `_best.ans` — including a snapshot if stopped mid-game), and automatically updates `Outputs/index.html`.
 
-Open the lightweight HTML Outputs browser:
+Open the lightweight HTML Outputs browser (or run `snserve` for one-click in-browser delete):
 
 ```bash
-sng
+sng       # static Outputs/index.html
+snserve   # local server with direct one-click delete & disk-synced stars
 ```
 
 Inside `Outputs/index.html` you can:
-- Flip **every saved run** across **10 art eras** (*Impressionist, Ukiyo-e, Sumi-e, Bauhaus, Rothko, Art Nouveau, Pointillism, Stained Glass, Watercolor, Hiroshi Nagai*).
-- Dial in **5 live tonal sliders** (*Brightness, Contrast, Saturation, Warmth, Hue*) + **Reset**.
-- Click any run for a full lightbox preview (`←`/`→` navigate, `1`–`9`/`0` switch aesthetics, `Esc` closes).
-- Click **Download PNG (2560×1440)** or **Download SVG** — your active tonal adjustments are baked right into the exported PNG, completely offline.
+- Flip **every saved run** across **20 aesthetics** (the 10 original art eras plus 10 Zen styles: *Zen Garden, Kintsugi, Indigo Shibori, Song Celadon, Bamboo Mist, Koi Pond, Shoji Dawn, Terrazzo, Nordic Mist, Moss Temple*).
+- Navigate **100% by keyboard** — press **`?`** (or click the `?` button) anytime to view all shortcuts (`←↓↑→`/`hjkl` move, `[`/`]` cycle aesthetics, `s` star, `f` favorites, `d` delete, `p`/`v` download PNG/SVG, `/` search, `Enter` preview).
+- **Star favorites** and filter down to starred runs, or **Delete / Clean up unstarred** old runs (instant via `snserve`, or one-click copyable CLI command in static `file://` mode).
+- Dial in **5 live tonal sliders** (*Brightness, Contrast, Saturation, Warmth, Hue*) + **Reset** (`r`), baked straight into the 2560×1440 PNG export.
 
 Want to re-render just your latest run into a standalone wallpaper page?
 

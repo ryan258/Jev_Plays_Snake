@@ -34,6 +34,13 @@ snlive() {
   _snake_bot --games "$n" --stream --wallpaper "$@"
 }
 
+# 5x5 demo/presentation grid mode: `sndemo` or `sndemo 3 --player algorithm`.
+sndemo() {
+  local n=1
+  if [[ $# -gt 0 && "$1" =~ ^[0-9]+$ ]]; then n="$1"; shift; fi
+  _snake_bot --demo --games "$n" --stream --wallpaper "$@"
+}
+
 # Perception-only sensor mode: `sns` (1 game) or `sns 5` (5 games) + wallpaper.
 sns() {
   local n=1
@@ -102,6 +109,13 @@ sng() {
   open "$SNAKE_REPO/Outputs/index.html"
 }
 
+# Serve the Outputs gallery on localhost with one-click delete & disk-synced stars.
+# Usage: `snserve` | `snserve kintsugi`
+snserve() {
+  local style="${1:-impressionist}"
+  _snake_bot --serve --wallpaper-style "$style"
+}
+
 # Open the newest wallpaper (or newest best-game screen) in the browser.
 snopen() {
   [[ -n "${ZSH_VERSION:-}" ]] && setopt local_options null_glob
@@ -137,6 +151,7 @@ snh() {
 Jev Plays Snake — quick commands:
   sn [N]        Run bot N games (default 1) + wallpaper
   snlive [N]    Run bot with live streaming call/response feed
+  sndemo [N]    5x5 demo/presentation grid mode + live stream
   sns [N]       Sensor-only mode (--guard sense) + wallpaper
   snr [N]       Raw-board benchmark (--guard off)
   snf [N]       Full-guard assisted mode + wallpaper
@@ -144,6 +159,7 @@ Jev Plays Snake — quick commands:
   sna [N]       Built-in algorithm player (no API) + wallpaper
   snplay        Play Snake manually
   sng [era]     Build & open HTML gallery browser for Outputs/
+  snserve [era] Serve Outputs gallery locally (one-click delete & stars)
   snart [era]   Re-render latest *_best.ans wallpaper & open it
   snopen        Open latest wallpaper / best screen in browser
   snout         List recent files in Outputs/
