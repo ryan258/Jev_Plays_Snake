@@ -15,6 +15,7 @@ yellow = head, cyan = neck (the square behind the head), green = body,
 blue = tail, red = food, magenta = head after a crash.
 """
 
+import argparse
 import curses  # a built-in tool for drawing on the terminal screen
 import os
 import random
@@ -156,7 +157,8 @@ def draw(stdscr, game, high):
     top = 1
 
     status = f" Score: {game.score}   High: {max(high, game.score)}   Length: {len(game.snake)}"
-    put(stdscr, 0, left, status, curses.A_BOLD)
+    status_x = max(0, min(left, w - 1 - len(status)))
+    put(stdscr, 0, status_x, status, curses.A_BOLD)
     rectangle(stdscr, top, left, top + game.rows + 1, left + board_w - 1)
 
     def cell(pos, kind):
@@ -182,13 +184,17 @@ def draw(stdscr, game, high):
     if game.over:
         # The message goes on the help line, not on the board, so you can still see the final board.
         title = " YOU WIN! " if game.won else " GAME OVER "
-        put(stdscr, help_y, left, title, curses.A_REVERSE | curses.A_BOLD)
-        put(stdscr, help_y, left + len(title), "   R: play again   Q: quit", curses.A_BOLD)
+        suffix = "   R: play again   Q: quit"
+        help_x = max(0, min(left, w - 1 - len(title) - len(suffix)))
+        put(stdscr, help_y, help_x, title, curses.A_REVERSE | curses.A_BOLD)
+        put(stdscr, help_y, help_x + len(title), suffix, curses.A_BOLD)
     else:
         if game.paused:
             msg = " PAUSED - P to resume "
-            put(stdscr, mid_y, left + (board_w - len(msg)) // 2, msg, curses.A_REVERSE | curses.A_BOLD)
-        put(stdscr, help_y, left, " Arrows: steer   P: pause   Q: quit", curses.A_DIM)
+            put(stdscr, mid_y, max(0, left + (board_w - len(msg)) // 2), msg, curses.A_REVERSE | curses.A_BOLD)
+        help_txt = " Arrows: steer   P: pause   Q: quit"
+        help_x = max(0, min(left, w - 1 - len(help_txt)))
+        put(stdscr, help_y, help_x, help_txt, curses.A_DIM)
     stdscr.refresh()
 
 
@@ -255,7 +261,32 @@ def run(stdscr):
             game.paused = True
 
 
-def main():
+def parse_grid(spec):
+    """Parse a WxH grid string (e.g. '5x5' or '16x9') into (cols, rows)."""
+    raw = spec.strip().lower().replace("×", "x")
+    parts = raw.split("x")
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        raise ValueError(f"Invalid grid '{spec}': expected WxH (e.g. 5x5 or 16x9)")
+    cols, rows = int(parts[0]), int(parts[1])
+    if cols < MIN_COLS or rows < MIN_ROWS:
+        raise ValueError(f"Grid {cols}x{rows} is too small: minimum is {MIN_COLS}x{MIN_ROWS}")
+    return cols, rows
+
+
+def main(argv=None):
+    global MAX_COLS, MAX_ROWS
+    p = argparse.ArgumentParser(description="Terminal Snake drawn with solid blocks of colour.")
+    p.add_argument("--demo", action="store_true", help="5x5 demo/presentation grid")
+    p.add_argument("--grid", metavar="WxH", help="board size as WxH (e.g. 5x5, 16x9, 40x20)")
+    args = p.parse_args(argv)
+    if args.grid:
+        try:
+            MAX_COLS, MAX_ROWS = parse_grid(args.grid)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
+    elif args.demo:
+        MAX_COLS, MAX_ROWS = 5, 5
     os.environ.setdefault("ESCDELAY", "25")  # make the Esc key react quickly
     message = curses.wrapper(run)  # wrapper sets up the screen, and puts the terminal back when we finish
     if message:

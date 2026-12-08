@@ -9,6 +9,8 @@ import termios
 import time
 import tty
 
+from pathlib import Path
+
 from .config import (
     DEFAULT_WALLPAPER_STYLE,
     FAST_PATH_MARGIN,
@@ -22,7 +24,7 @@ from .config import (
 from .geometry import KEY_NAMES
 from .players.base import BaseAIPlayer, JevStop
 from .prompts import JEV_INSTRUCTIONS
-from .report import save_best_screen, save_wallpaper
+from .report import build_gallery, save_best_screen, save_wallpaper
 from .screen import read_screen
 from .tmuxio import capture, press
 
@@ -190,7 +192,7 @@ def play(target, max_games, hold, player, log, settings, shot_base,
     sent_key = None  # (board fingerprint, direction) of the last key pressed, so we can check it worked
     prev_late = False  # True if the previous move ran past its tick, so this frame was caught mid-tick
     status = ""
-    best_shot = shot_paths = wallpaper_paths = stop_reason = None
+    best_shot = shot_paths = wallpaper_paths = stop_reason = last_screen = None
 
     def show(msg):
         """Print a one-line status that rewrites itself in place."""
@@ -246,7 +248,7 @@ def play(target, max_games, hold, player, log, settings, shot_base,
                 if hasattr(player, "new_game"):
                     player.new_game()
                 game = Tally()
-                last_frame = sent_key = first_frame_t = last_frame_t = None
+                last_frame = sent_key = first_frame_t = last_frame_t = last_screen = None
                 prev_late = False
                 time.sleep(0.3)
                 continue
@@ -270,6 +272,7 @@ def play(target, max_games, hold, player, log, settings, shot_base,
             if first_frame_t is None:
                 first_frame_t = last_frame_t
             game.moves += 1
+            last_screen = {"text": text, "score": s.score, "moves": game.moves}
             # Did the key we pressed LAST time work? If the snake isn't facing that way, it arrived late.
             key_missed = bool(sent_key) and s.heading() != sent_key[1]
             if key_missed:
@@ -329,8 +332,20 @@ def play(target, max_games, hold, player, log, settings, shot_base,
         stop_reason = str(e)
         raise
     finally:  # runs even if we stop early, so the log and best screen are always saved
+        if best_shot is None and last_screen is not None and game.moves > 0:
+            best_shot = {
+                "text": last_screen["text"],
+                "game": games + 1,
+                "games": max(games, 1),
+                "score": last_screen["score"],
+                "cause": "stopped",
+                "moves": game.moves,
+                "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
         if best_shot:
-            best_shot["games"] = games
+            best_shot.setdefault("games", games)
+            if games > 0:
+                best_shot["games"] = games
             try:
                 shot_paths = save_best_screen(shot_base, best_shot, player_label)
             except OSError as e:
@@ -340,6 +355,11 @@ def play(target, max_games, hold, player, log, settings, shot_base,
                     wallpaper_paths = save_wallpaper(shot_base, best_shot, player_label, style=wallpaper_style)
                 except OSError as e:
                     print(f"\nCould not save the wallpaper: {e}")
+            if shot_paths:
+                try:
+                    build_gallery(Path(shot_base).parent, default_style=wallpaper_style)
+                except OSError as e:
+                    print(f"\nCould not update outputs gallery: {e}")
         log.write("session_end", games=games,
                   average_score=round(total_score / games, 2) if games else None,
                   best_score=best, api_errors=total.errors, late_answers=total.late,

@@ -6,16 +6,18 @@ import shutil
 import subprocess
 import sys
 
-from .config import HERE, MIN_TERMINAL_COLS, MIN_TERMINAL_ROWS, SESSION
+from .config import HERE, MAX_COLS, MAX_ROWS, MIN_TERMINAL_COLS, MIN_TERMINAL_ROWS, SESSION
 from .tmuxio import tmux
 
 
-def size_problem(cols, rows):
+def size_problem(cols, rows, board_cols=None, board_rows=None):
     """If the terminal is too small for the full board, say so. Otherwise return None.
     (A window that is too small makes the game quit at once, which looks like a silent crash.)"""
-    if cols >= MIN_TERMINAL_COLS and rows >= MIN_TERMINAL_ROWS:
+    min_cols = max(40, board_cols * 2 + 10) if board_cols is not None else MIN_TERMINAL_COLS
+    min_rows = max(16, board_rows + 11) if board_rows is not None else MIN_TERMINAL_ROWS
+    if cols >= min_cols and rows >= min_rows:
         return None
-    return (f"Terminal too small: need at least {MIN_TERMINAL_COLS} columns x {MIN_TERMINAL_ROWS} rows, "
+    return (f"Terminal too small: need at least {min_cols} columns x {min_rows} rows, "
             f"but this one is {cols} x {rows}.\nMake the window bigger, then run it again.")
 
 
@@ -33,7 +35,9 @@ def key_handoff_file(key):
 def launch(extra_args):
     """Open a tmux session: the game on top, and a second copy of this bot underneath."""
     w, h = shutil.get_terminal_size()
-    problem = size_problem(w, h)
+    board_cols = int(os.environ.get("SNAKE_COLS", str(MAX_COLS))) if "SNAKE_COLS" in os.environ else None
+    board_rows = int(os.environ.get("SNAKE_ROWS", str(MAX_ROWS))) if "SNAKE_ROWS" in os.environ else None
+    problem = size_problem(w, h, board_cols=board_cols, board_rows=board_rows)
     if problem:
         sys.exit(problem)
     if subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True).returncode == 0:
