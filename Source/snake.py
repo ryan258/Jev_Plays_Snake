@@ -30,7 +30,7 @@ MAX_COLS = int(os.environ.get("SNAKE_COLS", "16"))  # default 16x9 (16:9) for fa
 MAX_ROWS = int(os.environ.get("SNAKE_ROWS", "9"))
 MIN_COLS, MIN_ROWS = 5, 5    # the smallest board that fits the starting snake
 START_LENGTH = 4             # how long the snake is at the start
-START_DELAY = 0.3            # seconds between steps
+START_DELAY = max(0.05, float(os.environ.get("SNAKE_DELAY", "0.3")))  # seconds between steps (override via SNAKE_DELAY)
 SPEEDUP = 1.0                # each food multiplies the delay by this (1.0 = same speed forever)
 
 # Each square is two characters wide. Letters are about twice as tall as they are wide,

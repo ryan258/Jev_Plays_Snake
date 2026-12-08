@@ -65,7 +65,7 @@ FAST_PATH_MARGIN = 0.040      # if we have this much time to spare, skip the "di
 
 MUST_TURN_MIN_TIMEOUT = 0.08  # shortest wait for the AI when the snake MUST turn right now
 
-MUST_TURN_RESERVE = 0.030     # time saved for pressing the key on those frames
+MUST_TURN_RESERVE = 0.080     # time saved for fallback + tmux key delivery on must-turn frames
 
 # The smallest terminal that fits the configured board (scales with SNAKE_COLS/SNAKE_ROWS:
 # 50 x 22 for the 16 x 9 default, 90 x 33 for 40 x 20).

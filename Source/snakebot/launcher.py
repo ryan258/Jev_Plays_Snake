@@ -43,7 +43,13 @@ def launch(extra_args):
     if tmux("show-options", "-gv", "status", check=False).stdout.strip() != "off":
         h -= 1  # tmux's status bar uses one line
     py = shlex.quote(sys.executable)
-    game_cmd = f"{py} {shlex.quote(str(HERE / 'snake.py'))}"
+    env_fwd = " ".join(
+        f"{k}={shlex.quote(os.environ[k])}"
+        for k in ("SNAKE_COLS", "SNAKE_ROWS", "SNAKE_DELAY")
+        if k in os.environ
+    )
+    env_prefix = f"{env_fwd} " if env_fwd else ""
+    game_cmd = f"{env_prefix}{py} {shlex.quote(str(HERE / 'snake.py'))}"
 
     # Make the bot pane first, then put the game above it at its final size.
     # (The game picks its board size when it starts, so it must not be resized later.)
@@ -51,8 +57,8 @@ def launch(extra_args):
                     "-P", "-F", "#{pane_id}").stdout.strip()
     game_pane = tmux("split-window", "-b", "-t", bot_pane, "-l", str(max(h - 8, 10)),
                      "-P", "-F", "#{pane_id}", game_cmd).stdout.strip()
-    bot_cmd = " ".join([py, shlex.quote(str(HERE / "snake_bot.py")), "--target", game_pane,
-                        *map(shlex.quote, extra_args)])
+    bot_cmd = env_prefix + " ".join([py, shlex.quote(str(HERE / "snake_bot.py")), "--target", game_pane,
+                                     *map(shlex.quote, extra_args)])
     # If the bot stops with an error, keep its pane open so you can read the message.
     bot_cmd += ('; code=$?; if [ $code -ne 0 ]; then printf "\\nThe bot stopped (exit code %s). '
                 'Press Enter to close this pane. " $code; read _; fi')

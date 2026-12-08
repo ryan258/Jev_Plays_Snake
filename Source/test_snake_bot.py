@@ -292,6 +292,27 @@ class PlayerFlowTests(unittest.TestCase):
         self.assertIn("Full 12x6", info["board"])
         self.assertFalse(info.get("forced", False))
 
+    def test_full_guard_caps_timeout_to_step_budget_and_short_circuits_zero_budget_must_turn(self):
+        p = self.make(guard="full")
+        seen_timeouts = []
+        reply = {"answers": {"move": {"choice": "Right", "confidence": 0.9}},
+                 "usage": {"input_tokens": 50}, "model": "jev-test"}
+        def fake_post(body, timeout):
+            seen_timeouts.append(timeout)
+            return 200, reply
+        # Normal frame (not must-turn): capped well below 1.0s, but >= 0.45s to avoid TLS reconnect cascades.
+        with mock.patch.object(p, "post", side_effect=fake_post):
+            p.choose(self.frame(), step_budget=0.26)
+        self.assertEqual(seen_timeouts, [0.45])
+
+        # Must-turn frame caught mid-tick (budget=0.0): instant 0 ms safe fallback, no API call.
+        wall_frame = scr.read_screen(render(12, 6, [(11, 2), (10, 2), (9, 2), (8, 2)], food=(5, 2)))
+        with mock.patch.object(p, "post", side_effect=AssertionError("should not call API")):
+            d, info = p.choose(wall_frame, step_budget=0.0)
+        self.assertIn(d, (geo.UP, geo.DOWN))
+        self.assertTrue(info.get("fallback_used"))
+        self.assertTrue(info.get("forced"))
+
     def test_ten_failures_in_a_row_stop_the_run(self):
         p = self.make()
         with mock.patch.object(p, "post", return_value=(500, {"detail": "boom"})):

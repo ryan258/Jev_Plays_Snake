@@ -163,9 +163,23 @@ class BaseAIPlayer:
         # "Must turn" = going straight would crash. Then we can't wait long for the AI.
         heading = s.heading()
         must_turn = heading is not None and KEY_NAMES.get(heading) not in options
+        if must_turn and self.guard in ("full", "safe") and step_budget is not None and step_budget <= MUST_TURN_RESERVE:
+            choice = KEY_NAMES.get(fallback_dir, options[0])
+            ans = {"choice": choice, "confidence": 1.0, "probabilities": {choice: 1.0}}
+            info.update(model=f"{self.model} (must-turn-fallback)", answer=ans,
+                        input_tokens=0, cost_usd=0.0, response_ms=0.0, forced=True, fallback_used=True)
+            self.last = f"{choice:<5} safe-fb  0 ms"
+            return fallback_dir, info
+
         timeout = REQUEST_TIMEOUT
-        if must_turn and self.guard in ("full", "safe") and step_budget is not None:
-            timeout = max(MUST_TURN_MIN_TIMEOUT, min(REQUEST_TIMEOUT, step_budget - MUST_TURN_RESERVE))
+        if self.guard in ("full", "safe") and step_budget is not None:
+            if must_turn:
+                timeout = max(MUST_TURN_MIN_TIMEOUT, min(REQUEST_TIMEOUT, step_budget - MUST_TURN_RESERVE))
+            else:
+                # Cap well below 1.0s so a stalled request never blinds multiple ticks,
+                # but leave >= 0.45s so a slightly slow reply or TLS reconnect doesn't
+                # tear down the keep-alive socket and trigger a timeout cascade.
+                timeout = min(REQUEST_TIMEOUT, max(0.45, step_budget * 1.5))
 
         body = self.build_request(s, board, options, descriptions)
         t = time.perf_counter()

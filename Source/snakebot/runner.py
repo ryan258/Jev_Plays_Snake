@@ -188,6 +188,7 @@ def play(target, max_games, hold, player, log, settings, shot_base,
     total, game = Tally(), Tally()  # the whole run, and the current game
     last_frame = None
     sent_key = None  # (board fingerprint, direction) of the last key pressed, so we can check it worked
+    prev_late = False  # True if the previous move ran past its tick, so this frame was caught mid-tick
     status = ""
     best_shot = shot_paths = wallpaper_paths = stop_reason = None
 
@@ -246,6 +247,7 @@ def play(target, max_games, hold, player, log, settings, shot_base,
                     player.new_game()
                 game = Tally()
                 last_frame = sent_key = first_frame_t = last_frame_t = None
+                prev_late = False
                 time.sleep(0.3)
                 continue
 
@@ -276,6 +278,10 @@ def play(target, max_games, hold, player, log, settings, shot_base,
 
             step = START_DELAY * SPEEDUP ** s.score  # how long the game gives us for this move
             budget = (step - KEY_MARGIN) - (time.monotonic() - last_frame_t)
+            heading = s.heading()
+            if prev_late and heading is not None and s.cell_ahead(heading) != "safe":
+                # We caught this frame late (mid-tick) AND going straight crashes: don't gamble on a network call.
+                budget = 0.0
             d, info = player.choose(s, step_budget=budget)
             info.pop("fallback_dir", None)
             if "error" in info:
@@ -298,6 +304,7 @@ def play(target, max_games, hold, player, log, settings, shot_base,
                 pressed = KEY_NAMES[d]
                 sent_key = (last_frame, d)
 
+            prev_late = (reason is not None) or ("error" in info)
             # Log AFTER pressing, so writing to disk can never make a move late.
             log.write("move", game=games + 1, move=game.moves, score=s.score,
                       late=reason is not None, late_reason=reason, key_pressed=pressed,
