@@ -143,4 +143,5 @@ Type **`snh`** anytime in any terminal for the full cheat sheet (see also [docs/
 | `Terminal too small: need at least 50 columns x 22 rows` | Widen/maximize your terminal window (or ≥ 90×33 for `sn40`). |
 | `A 'snake' tmux session already exists` | Run `snkill` (or `tmux kill-session -t snake`). |
 | Bot stops with a credit/key error | Check `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` in `.env` and account balance. |
+| Late answers / wall crashes on slow Wi-Fi | Raise the step delay: `SNAKE_DELAY=0.45 snf 1 --stream` (default is `0.3` s). |
 | Want to run without aliases | From `Source/`: `python3 snake_bot.py --games 1 --stream --wallpaper` (see `python3 snake_bot.py --help`). |

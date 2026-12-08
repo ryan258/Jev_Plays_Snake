@@ -36,7 +36,7 @@ source ./aliases.zsh
 
 ## Notes & Tips
 
-- **Extra flags pass straight through.** For any bot command (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`), any flags after the optional game count are forwarded to `snake_bot.py` (e.g., `sn 3 --model typesafe/jev-1.14 --seed 7`).
+- **Extra flags pass straight through.** For any bot command (`sn`, `sns`, `snr`, `snf`, `sn40`, `sna`), any flags after the optional game count are forwarded to `snake_bot.py` (e.g., `sn 3 --model typesafe/jev-1.14 --seed 7`). On slower Wi-Fi, prefix with `SNAKE_DELAY=0.45` (e.g., `SNAKE_DELAY=0.45 snf 1 --stream`).
 - **Art eras for `sng` / `snart` / `--wallpaper-style`:** `impressionist` (default), `ukiyoe`, `sumie`, `bauhaus`, `rothko`, `artnouveau`, `pointillism`, `stainedglass`, `watercolor`, `vaporcalm`.
 - **Tonal sliders & PNG export:** both the Outputs gallery (`sng`) and individual wallpaper pages (`*_wallpaper.html`) include 5 live tonal sliders (**Brightness**, **Contrast**, **Saturation**, **Warmth**, **Hue**) plus a **Reset** button; clicking **Download PNG (2560×1440)** bakes your active tonal adjustments into the exported image. In the gallery lightbox, use `←`/`→` to step through runs, `1`–`9`/`0` to switch aesthetics, and `Esc` to close.
 - **Closing a finished run:** press `Q`, `Esc`, or `Enter` in the bot pane (or `Q` in the game pane) to close both panes cleanly. If a session ever stays around, run `snkill`.

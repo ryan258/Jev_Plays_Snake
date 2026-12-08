@@ -83,7 +83,7 @@ snake.py (the game) has no command line options. Keys while playing:
 - --target PANE: play a game already running in tmux pane PANE instead of opening a new session
 - --version: show the bot's version and exit
 - -h, --help: show the options and exit
-- Environment variables (or `.env`): `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_COT`, `TYPESAFE_API_KEY`, `JEV_MODEL`, `SNAKE_PLAYER`, `SNAKE_GUARD`, `SNAKE_COMPACT_GRID`, `SNAKE_COLS`, `SNAKE_ROWS`
+- Environment variables (or `.env`): `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, `OPENROUTER_COT`, `TYPESAFE_API_KEY`, `JEV_MODEL`, `SNAKE_PLAYER`, `SNAKE_GUARD`, `SNAKE_COMPACT_GRID`, `SNAKE_COLS`, `SNAKE_ROWS`, `SNAKE_DELAY`
 
 ### Code layout:
 The bot is one program built from small modules in `Source/snakebot/`, stacked in layers. A module may only use modules in lower layers (a test checks this). Start it with `python3 snake_bot.py` from the Source directory.
