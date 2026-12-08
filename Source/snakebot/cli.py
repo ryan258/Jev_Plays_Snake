@@ -22,7 +22,7 @@ from .env import key_env_var, load_api_key, load_dotenv
 from .launcher import key_handoff_file, launch
 from .players import make_player
 from .players.base import JevStop
-from .report import build_gallery, rerender_wallpaper
+from .report import build_gallery, delete_runs, rerender_wallpaper, serve_gallery
 from .runlog import Log, session_settings
 from .runner import play
 
@@ -49,6 +49,18 @@ def apply_env_defaults(args):
             args.model = os.environ.get("JEV_MODEL", "").strip() or "jev-latest"
 
 
+def parse_grid(spec):
+    """Parse a WxH grid string (e.g. '5x5' or '16x9') into (cols, rows)."""
+    raw = spec.strip().lower().replace("×", "x")
+    parts = raw.split("x")
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        raise ValueError(f"Invalid --grid '{spec}': expected WxH (e.g. 5x5 or 16x9)")
+    cols, rows = int(parts[0]), int(parts[1])
+    if cols < 5 or rows < 5:
+        raise ValueError(f"Grid {cols}x{rows} is too small: minimum is 5x5")
+    return cols, rows
+
+
 def build_parser():
     p = argparse.ArgumentParser(description="A bot that plays snake.py through tmux.")
     p.add_argument("--player", choices=("jev", "openrouter", "algorithm"), default=None,
@@ -71,6 +83,10 @@ def build_parser():
     p.add_argument("--target", help="tmux pane running the game (default: open a new session)")
     p.add_argument("--games", type=int, default=0, metavar="N",
                    help="number of games to play, then stop (default: keep going until Q)")
+    p.add_argument("--demo", action="store_true",
+                   help="5x5 demo/presentation grid mode (shortcut for --grid 5x5)")
+    p.add_argument("--grid", metavar="WxH", default=None,
+                   help="board size as WxH (e.g. 5x5 for demos, 16x9 default, 40x20 classic)")
     p.add_argument("--hold", action="store_true", help=argparse.SUPPRESS)  # set by the launcher
     # The next two are set by the launcher: the secret key travels in a private file, not the command line.
     p.add_argument("--key-handoff", help=argparse.SUPPRESS)
@@ -88,7 +104,13 @@ def build_parser():
     p.add_argument("--rerender", metavar="FILE",
                    help="re-render a saved *_best.ans board into a multi-era wallpaper and exit (no game/API needed)")
     p.add_argument("--gallery", action="store_true",
-                   help="build a lightweight HTML browser (index.html) for --log-dir to browse runs in all 10 aesthetics and exit")
+                   help="build a lightweight HTML browser (index.html) for --log-dir to browse runs in all aesthetics and exit")
+    p.add_argument("--serve", action="store_true",
+                   help="build and serve the Outputs gallery on localhost with one-click starring and run deletion")
+    p.add_argument("--port", type=int, default=0,
+                   help="port for --serve (default: 0 = pick an open local port)")
+    p.add_argument("--delete", nargs="+", metavar="STEM",
+                   help="delete all files for the given run stem(s) in --log-dir, rebuild index.html, and exit")
     p.add_argument("--stream", action="store_true",
                    help="stream each call and AI response live in the bot pane as moves happen")
     p.add_argument("--version", action="version", version=f"snake_bot.py {VERSION}")
@@ -105,6 +127,19 @@ def main():
             sys.exit(f"Could not re-render {args.rerender}: {e}")
         print(f"Wallpaper ({args.wallpaper_style}) saved to:\n  {svg_path}\n  {html_path}")
         return
+    if args.delete:
+        try:
+            deleted, remaining = delete_runs(args.log_dir, args.delete, default_style=args.wallpaper_style)
+        except OSError as e:
+            sys.exit(f"Could not delete runs in {args.log_dir}: {e}")
+        print(f"Deleted {deleted} file(s) across {len(args.delete)} run stem(s); {remaining} run(s) remain in gallery.")
+        return
+    if args.serve:
+        try:
+            serve_gallery(args.log_dir, port=args.port, default_style=args.wallpaper_style)
+        except OSError as e:
+            sys.exit(f"Could not serve gallery in {args.log_dir}: {e}")
+        return
     if args.gallery:
         try:
             index_path, count = build_gallery(args.log_dir, default_style=args.wallpaper_style)
@@ -114,6 +149,17 @@ def main():
         return
     loaded_env = load_dotenv(args.env_file)
     apply_env_defaults(args)
+
+    if args.grid:
+        try:
+            gcols, grows = parse_grid(args.grid)
+        except ValueError as e:
+            sys.exit(str(e))
+        os.environ["SNAKE_COLS"] = str(gcols)
+        os.environ["SNAKE_ROWS"] = str(grows)
+    elif args.demo:
+        os.environ["SNAKE_COLS"] = "5"
+        os.environ["SNAKE_ROWS"] = "5"
 
     if args.games < 0:
         sys.exit("--games must be 0 (no limit) or more")

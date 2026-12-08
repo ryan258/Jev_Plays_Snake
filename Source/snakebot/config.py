@@ -45,6 +45,8 @@ DEFAULT_GUARD = "off"  # "off" = the fair test; the others are "assisted"
 WALLPAPER_STYLES = (
     "impressionist", "ukiyoe", "sumie", "bauhaus", "rothko",
     "artnouveau", "pointillism", "stainedglass", "watercolor", "vaporcalm",
+    "karesansui", "kintsugi", "shibori", "celadon", "bamboo",
+    "koipond", "shoji", "terrazzo", "aurora", "wabisabi",
 )
 
 DEFAULT_WALLPAPER_STYLE = "impressionist"

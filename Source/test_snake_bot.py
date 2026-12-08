@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from snakebot import cli
 from snakebot import config as cfg
 from snakebot import env as envmod
 from snakebot import geometry as geo
@@ -366,8 +367,12 @@ class WallpaperTests(unittest.TestCase):
             self.assertIn("Download PNG (2560&times;1440)", viewer)
             self.assertIn('data-tone="brightness"', viewer)
             self.assertIn("ctx.filter = toneFilter()", viewer)
+            self.assertEqual(len(cfg.WALLPAPER_STYLES), 20)
             for era in cfg.WALLPAPER_STYLES:
                 self.assertIn(f'id="tpl-{era}"', viewer)
+                svg_era = report.screen_to_art_svg(scr.read_screen(shot["text"]), style=era, won=True)
+                self.assertIn('viewBox="0 0 2560 1440"', svg_era)
+                self.assertNotIn("<text", svg_era)
 
     def test_rerender_wallpaper_reads_saved_ans_file(self):
         with tempfile.TemporaryDirectory() as d:
@@ -398,9 +403,73 @@ class WallpaperTests(unittest.TestCase):
             self.assertIn("--tone-filter", page)
             self.assertIn("TONE_SPECS", page)
             self.assertIn("Download PNG", page)
+            self.assertIn('id="favFilter"', page)
+            self.assertIn('id="confirm-delete"', page)
+            self.assertIn('id="pruneBtn"', page)
+            self.assertIn('id="helpBtn"', page)
+            self.assertIn('id="shortcuts-dialog"', page)
+            self.assertIn("gridColumnCount", page)
             for era in cfg.WALLPAPER_STYLES:
                 self.assertTrue((out / "_gallery" / f"openrouter_20261207_105506_{era}.svg").exists())
                 self.assertTrue((out / "_gallery" / f"openrouter_20261207_105506_{era}.svg.js").exists())
+
+    def test_stars_and_delete_runs_clean_files_and_rebuild_index(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            for stem, score in (("run_keep", 42), ("run_drop", 5)):
+                (out / f"{stem}_best.ans").write_text(
+                    f"Snake: best game of the run (algorithm)\n"
+                    f"Game 1 of 1: score {score}, ended by wall after 20 moves, 2026-12-08 10:00:00\n\n"
+                    + render(16, 9, [(8, 4), (7, 4), (6, 4), (5, 4)], food=(12, 2), score=score)
+                )
+                (out / f"{stem}_best.html").write_text("<html></html>")
+                (out / f"{stem}.txt").write_text("log")
+                (out / f"{stem}.jsonl").write_text("{}\n")
+            report.save_stars(out, ["run_keep", "run_drop"])
+            index_path, count = report.build_gallery(out)
+            self.assertEqual(count, 2)
+            self.assertIn('"stars": ["run_drop", "run_keep"]', index_path.read_text())
+
+            deleted, remaining = report.delete_runs(out, ["run_drop", "../escape"])
+            self.assertGreater(deleted, 4)
+            self.assertEqual(remaining, 1)
+            self.assertFalse((out / "run_drop_best.ans").exists())
+            self.assertFalse((out / "run_drop.jsonl").exists())
+            self.assertEqual(list((out / "_gallery").glob("run_drop_*.svg*")), [])
+            self.assertTrue((out / "run_keep_best.ans").exists())
+            self.assertEqual(report.load_stars(out), {"run_keep"})
+            page = (out / "index.html").read_text()
+            self.assertIn("run_keep", page)
+            self.assertNotIn("run_drop", page)
+
+    def test_mid_game_stop_saves_snapshot_and_rebuilds_gallery(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            frame = render(16, 9, line_snake(cfg.START_LENGTH + 1), food=(12, 2), score=1)
+            captures = iter([frame, None])
+
+            class DummyLog:
+                path = None
+                text_path = None
+                def write(self, *args, **kwargs):
+                    pass
+
+            class DummyPlayer:
+                def choose(self, s, step_budget=None):
+                    return (1, 0), {"choice": "Right", "options": ["Right"]}
+
+            with mock.patch.object(runner, "capture", side_effect=lambda _: next(captures, None)), \
+                 mock.patch.object(runner, "press"):
+                runner.play(
+                    "pane", max_games=0, hold=False, player=DummyPlayer(), log=DummyLog(),
+                    settings={"game": {}}, shot_base=out / "algorithm_20261208_101508",
+                )
+
+            self.assertTrue((out / "algorithm_20261208_101508_best.ans").exists())
+            self.assertTrue((out / "algorithm_20261208_101508_best.html").exists())
+            self.assertTrue((out / "index.html").exists())
+            page = (out / "index.html").read_text()
+            self.assertIn("algorithm_20261208_101508", page)
 
 
 class StreamLogTests(unittest.TestCase):
@@ -435,6 +504,33 @@ class StreamLogTests(unittest.TestCase):
 
         err = runner.format_stream_line(1, 10, 3, {"options": ["Up"], "error": "timeout"}, pressed=None)
         self.assertIn("ERROR: timeout", err)
+
+
+class DemoGridTests(unittest.TestCase):
+    def test_parse_grid_and_cli_demo_flags(self):
+        self.assertEqual(cli.parse_grid("5x5"), (5, 5))
+        self.assertEqual(cli.parse_grid("16×9"), (16, 9))
+        for bad in ("4x5", "5x4", "abc", "5x"):
+            with self.assertRaises(ValueError):
+                cli.parse_grid(bad)
+        args = cli.build_parser().parse_args(["--demo"])
+        self.assertTrue(args.demo)
+        args2 = cli.build_parser().parse_args(["--grid", "5x5"])
+        self.assertEqual(args2.grid, "5x5")
+
+    def test_5x5_game_screen_and_launcher_size(self):
+        import snake as snake_game
+        g = snake_game.Game(5, 5)
+        self.assertEqual((g.cols, g.rows), (5, 5))
+        self.assertEqual(len(g.snake), snake_game.START_LENGTH)
+        self.assertTrue(all(0 <= x < 5 and 0 <= y < 5 for x, y in g.snake))
+        g.step()
+        self.assertFalse(g.over)
+        frame = render(5, 5, list(g.snake), food=g.food, score=g.score)
+        s = scr.read_screen(frame)
+        self.assertEqual((s.cols, s.rows), (5, 5))
+        self.assertTrue(s.complete())
+        self.assertIsNone(launcher.size_problem(44, 18, board_cols=5, board_rows=5))
 
 
 if __name__ == "__main__":
